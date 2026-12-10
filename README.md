@@ -210,6 +210,16 @@ the exact commands.
 - Baseline HSTS, nosniff, frame-deny, referrer, Permissions-Policy and COOP are
   defaulted with `?`, so app-specific stricter values win.
 
+### SSH
+
+`bot` runs key-only root login; password and keyboard-interactive auth are off,
+X11/agent forwarding and tun devices are disabled, and the restricted relay keys
+keep their `permitlisten`/`permitopen` constraints. The baseline lives in
+`deploy/sshd/00-edge-hardening.conf`; it is applied on this host and included in
+backups. SSH listens on 22/80/2222/22022 intentionally: port 80 is the relay
+fallback for networks that only allow web ports. Keep those ports in the
+security group only if the relay needs them.
+
 ## HTTP/3
 
 `servers { protocols h1 h2 h3 }` is enabled. Caddy listens on UDP 443/8443, and

@@ -37,6 +37,7 @@ STATIC_PATHS = [
     "/etc/systemd/system/edge-backup.service",
     "/etc/systemd/system/edge-backup.timer",
     "/etc/ssh/sshd_config",
+    "/etc/ssh/sshd_config.d/00-edge-hardening.conf",
     "/etc/ssh/sshd_config.d/99-wmslink.conf",
     "/usr/local/sbin/wmslink-tunnel-guard.sh",
     "/var/lib/wmslink/status.json",
