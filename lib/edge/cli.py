@@ -122,16 +122,14 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 
 def cmd_status(args: argparse.Namespace) -> int:
+    # Always probe live: reading /var/www/hub/status.json can be up to 30 s
+    # stale and is especially confusing right after a deploy.
+    status = status_mod.collect(write=False)
     if args.json:
-        status = status_mod.collect(write=False)
         print(json.dumps(status, ensure_ascii=False, indent=2))
-        return 0 if status.get("ok") else 1
-    path = HUB_DIR / "status.json"
-    stored = load_json(path, None)
-    if stored is None:
-        stored = status_mod.collect(write=False)
-    print(summarize(stored))
-    return 0 if stored.get("ok") else 1
+    else:
+        print(summarize(status))
+    return 0 if status.get("ok") else 1
 
 
 def _auth_hash(user: str, password: str) -> str:
