@@ -117,15 +117,39 @@ restore() {
 
 install -d -m 0755 /etc/caddy/routes /etc/caddy/apps /var/www/hub /opt/edge /etc/edge /etc/edge/services.d
 install -m 0644 "$self/services/builtin.json" /etc/edge/services.json
+
+# Remove built-in route/app files that this release no longer ships, while
+# preserving user routes created by `edge add` (they are not in .edge-managed).
+if [ -f /etc/caddy/routes/.edge-managed ]; then
+	while IFS= read -r name; do
+		[ -n "$name" ] || continue
+		[ -f "$stage/routes/$name" ] || rm -f "/etc/caddy/routes/$name"
+	done </etc/caddy/routes/.edge-managed
+fi
+if [ -f /etc/caddy/apps/.edge-managed ]; then
+	while IFS= read -r name; do
+		[ -n "$name" ] || continue
+		[ -f "$stage/apps/$name" ] || rm -f "/etc/caddy/apps/$name"
+	done </etc/caddy/apps/.edge-managed
+fi
+
 install -m 0644 "$stage/Caddyfile" "$CADDY_CONF"
-for file in "$stage"/routes/*.caddy; do install -m 0644 "$file" /etc/caddy/routes/; done
+: >"$stage/routes/.edge-managed"
+for file in "$stage"/routes/*.caddy; do
+	install -m 0644 "$file" /etc/caddy/routes/
+	printf '%s\n' "${file##*/}" >>"$stage/routes/.edge-managed"
+done
+install -m 0644 "$stage/routes/.edge-managed" /etc/caddy/routes/.edge-managed
+: >"$stage/apps/.edge-managed"
 for file in "$stage"/apps/*.caddy; do
 	if getent group caddy >/dev/null; then
 		install -m 0640 -o root -g caddy "$file" /etc/caddy/apps/
 	else
 		install -m 0644 "$file" /etc/caddy/apps/
 	fi
+	printf '%s\n' "${file##*/}" >>"$stage/apps/.edge-managed"
 done
+install -m 0644 "$stage/apps/.edge-managed" /etc/caddy/apps/.edge-managed
 
 cp -a "$self/hub/." /var/www/hub/
 find /var/www/hub -type f -exec chmod 0644 {} +
