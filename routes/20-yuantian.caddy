@@ -15,6 +15,9 @@ handle_path /yuantian/* {
 	}
 
 	reverse_proxy 127.0.0.1:8788 {
+		# The app uses relative URLs; give it a fixed loopback Host so a
+		# third-party Host header can never influence generated links.
+		header_up Host {upstream_hostport}
 		# /livez only says the HTTP process answers. A stalled collector must
 		# not turn the cached page into a 502; strict health is /healthz.
 		health_uri /livez

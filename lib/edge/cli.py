@@ -203,6 +203,7 @@ def cmd_add(args: argparse.Namespace) -> int:
         digest = _auth_hash(args.auth_user, password)
         auth_block = f"\tbasic_auth {{\n\t\t{args.auth_user} {digest}\n\t}}\n"
 
+    host_block = "" if args.preserve_host else "\t\theader_up Host {upstream_hostport}\n"
     health_block = ""
     if health:
         health_block = (
@@ -217,6 +218,7 @@ def cmd_add(args: argparse.Namespace) -> int:
         f"handle_path {path}* {{\n"
         f"{auth_block}"
         f"\treverse_proxy 127.0.0.1:{port} {{\n"
+        f"{host_block}"
         f"{health_block}"
         "\t\ttransport http {\n"
         "\t\t\tkeepalive 55s\n"
@@ -240,6 +242,7 @@ def cmd_add(args: argparse.Namespace) -> int:
         "icon": args.icon or "globe",
         "kind": args.kind or "web",
         "priority": priority,
+        "preserve_host": bool(args.preserve_host),
     }
     if not args.unit:
         service.pop("liveness", None)
@@ -423,6 +426,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--priority", type=int, default=50)
     p.add_argument("--auth-user", help="启用 Basic Auth 的用户名")
     p.add_argument("--private", action="store_true", help="不在服务台显示为公开")
+    p.add_argument("--preserve-host", action="store_true", help="保留原始 Host（默认改为回环 upstream host）")
     p.add_argument("--dry-run", action="store_true", help="只打印将写入的文件")
     p.set_defaults(func=cmd_add)
 

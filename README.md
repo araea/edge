@@ -147,8 +147,9 @@ edge remove notes
 - validates and reloads Caddy, rolling back the new files on failure;
 - probes the service and refreshes the hub.
 
-Defaults: priority 50, health path `/healthz`, `keepalive 55s`. Use
-`--no-health` to probe the TCP port instead. Put app-specific routes in
+Defaults: priority 50, health path `/healthz`, `keepalive 55s`, and
+`Host: 127.0.0.1:<port>` upstream. Use `--preserve-host` if the app needs the
+public Host header, and `--no-health` to probe the TCP port instead. Put app-specific routes in
 `routes/` only through `edge add`; the CHX catch-all is `90-chx.caddy`, so keep
 custom priorities below 90.
 
