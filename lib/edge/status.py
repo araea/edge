@@ -557,8 +557,12 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
             warnings.append(f"{service['name']} 降级：{service.get('detail') or '健康检查未通过'}")
     if caddy.get("status") != "up":
         warnings.append(f"Caddy {caddy.get('status')}：{caddy.get('error') or 'TLS 探测失败'}")
-    if caddy.get("cert_days") is not None and caddy["cert_days"] < 14:
-        warnings.append(f"证书仅剩 {caddy['cert_days']:.1f} 天")
+    if caddy.get("cert_days") is not None:
+        # This deployment uses a 6-day short-lived IP certificate; a 14-day
+        # threshold would warn permanently. Only flag a real renewal failure.
+        threshold = 2 if caddy["cert_days"] <= 7 else 14
+        if caddy["cert_days"] < threshold:
+            warnings.append(f"证书仅剩 {caddy['cert_days']:.1f} 天，自动续期可能未生效")
     if system.get("disk_pct") is not None and system["disk_pct"] >= 85:
         warnings.append(f"磁盘使用率 {system['disk_pct']}%")
     if system.get("mem_pct") is not None and system["mem_pct"] >= 92:
