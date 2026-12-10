@@ -23,7 +23,6 @@ STATIC_PATHS = [
     "/etc/caddy/routes",
     "/etc/caddy/apps",
     "/etc/edge",
-    "/etc/chx-cockpit.env",
     "/etc/yuantian",
     "/etc/wmsout",
     "/etc/systemd/system/chx-cockpit.service",
