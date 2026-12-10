@@ -159,7 +159,9 @@ def h3_listener() -> bool:
     try:
         result = subprocess.run(["ss", "-lunp"], timeout=4, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         text = result.stdout.decode("utf-8", "replace")
-        return ":443" in text and "caddy" in text
+        # With CapabilityBoundingSet= the kernel hides socket owners from ss,
+        # so only assert the UDP listener itself. Alt-Svc comes from the TLS probe.
+        return ":443" in text
     except (OSError, subprocess.SubprocessError):
         return False
 
