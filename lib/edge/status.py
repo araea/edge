@@ -405,8 +405,9 @@ def system_snapshot() -> dict[str, Any]:
     except (OSError, ValueError):
         uptime = 0.0
     return {
-        "host": socket.gethostname(),
-        "kernel": os.uname().release,
+        # The status file is public: keep a friendly label, not the ECS hostname
+        # or kernel build. Use EDGE_HOST_LABEL to override.
+        "host": os.environ.get("EDGE_HOST_LABEL", "Araea ECS"),
         "cpu": os.cpu_count() or 1,
         "load1": round(load[0], 2),
         "load5": round(load[1], 2),
@@ -578,7 +579,6 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
             "version": VERSION,
             "public_ip": ip,
             "host": system.get("host"),
-            "kernel": system.get("kernel"),
             "config": str(ENV_FILE),
         },
         "summary": {

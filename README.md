@@ -169,8 +169,9 @@ for display; liveness endpoints are used for restart decisions, so a stale data
 source does not restart a healthy process.
 
 `/hub/` is public and contains no secrets: service names, paths, versions,
-latency, availability, aggregate host resources, certificate days and tunnel
-state. Detailed relay diagnostics stay on 8443 `/status?k=...`.
+latency, availability, aggregate host resources (no hostname or kernel build),
+certificate days and tunnel state. Set `EDGE_HOST_LABEL` if you want a different
+label in the JSON. Detailed relay diagnostics stay on 8443 `/status?k=...`.
 
 ## Backups
 

@@ -294,7 +294,7 @@
     setMeter($("system-load-bar"), typeof system.load1 === "number" && system.cpu ? (system.load1 / system.cpu) * 100 : 0, 70, 90);
     setMeter($("system-mem-bar"), system.mem_pct, 80, 92);
     setMeter($("system-disk-bar"), system.disk_pct, 80, 92);
-    setText("system-foot", `内核 ${system.kernel || "—"} · 已运行 ${duration(system.uptime_s)}`);
+    setText("system-foot", `${system.cpu || "—"} 核 · 已运行 ${duration(system.uptime_s)}`);
 
     const tunnelState = tunnel.state || "unknown";
     setChip($("link-state"), tunnelState, tunnelState === "down" ? "中断" : tunnelState === "unknown" ? "未知" : tunnelState === "degraded" ? "备用" : "在线");
