@@ -36,9 +36,9 @@ https://{$CHX_PUBLIC_IP} {
 		-Via
 	}
 
-	# Local diagnostics are never exposed through the public edge.
-	@private path /healthz /api/health /api/access /api/refresh /api/version
-	respond @private 404
+	# Local diagnostics are blocked in routes/05-private.caddy, before the
+	# catch-all handle. Keep it there: a site-level respond would be bypassed
+	# by the handle blocks.
 
 	# SSE must not be buffered; everything else gets zstd/gzip.
 	@compressible not path /api/stream
