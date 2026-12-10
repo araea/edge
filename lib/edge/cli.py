@@ -199,7 +199,7 @@ def cmd_add(args: argparse.Namespace) -> int:
         if not password:
             raise EdgeError("密码为空")
         digest = _auth_hash(args.auth_user, password)
-        auth_block = f"\tbasic_auth {{\n\t\t{args.auth_user} {digest}\n\t}}\n"
+        auth_block = f"\tbasic_auth argon2id {{\n\t\t{args.auth_user} {digest}\n\t}}\n"
 
     host_block = "" if args.preserve_host else "\t\theader_up Host {upstream_hostport}\n"
     health_block = ""
