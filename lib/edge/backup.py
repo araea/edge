@@ -87,13 +87,13 @@ def create_backup(*, keep: int = 30) -> Path:
             "sqlite": [destination for _source, destination in SQLITE_SOURCES],
         }
 
-        with tarfile.open(tar_path, "w", format=tarfile.PAX_FORMAT) as archive:
+        with tarfile.open(tar_path, "w", format=tarfile.PAX_FORMAT) as bundle:
             for raw in STATIC_PATHS:
                 path = Path(raw)
                 if not path.exists():
                     log(f"backup: skip missing {raw}")
                     continue
-                archive.add(path, arcname=str(path.relative_to("/")), recursive=True)
+                bundle.add(path, arcname=str(path.relative_to("/")), recursive=True)
 
             for raw_source, raw_destination in SQLITE_SOURCES:
                 source = Path(raw_source)
@@ -102,14 +102,14 @@ def create_backup(*, keep: int = 30) -> Path:
                     continue
                 destination = tmp_path / raw_destination
                 _sqlite_backup(source, destination)
-                archive.add(destination, arcname=raw_destination)
+                bundle.add(destination, arcname=raw_destination)
 
             data = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
             info = tarfile.TarInfo("edge-backup.json")
             info.size = len(data)
             info.mode = 0o600
             info.mtime = int(time.time())
-            archive.addfile(info, io.BytesIO(data))
+            bundle.addfile(info, io.BytesIO(data))
 
         zstd = subprocess.run(
             ["zstd", "-19", "-T0", "-q", "-f", str(tar_path), "-o", str(archive)],
