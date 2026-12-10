@@ -142,7 +142,10 @@ install -m 0644 "$self/systemd/edge-status.service" /etc/systemd/system/edge-sta
 install -m 0644 "$self/systemd/edge-status.timer" /etc/systemd/system/edge-status.timer
 install -m 0644 "$self/systemd/edge-backup.service" /etc/systemd/system/edge-backup.service
 install -m 0644 "$self/systemd/edge-backup.timer" /etc/systemd/system/edge-backup.timer
+install -d -m 0755 /etc/systemd/journald.conf.d
+install -m 0644 "$self/deploy/journald/00-edge.conf" /etc/systemd/journald.conf.d/00-edge.conf
 systemctl daemon-reload
+systemctl restart systemd-journald >/dev/null 2>&1 || true
 
 if ! systemctl reload caddy; then
 	restore

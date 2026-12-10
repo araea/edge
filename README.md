@@ -206,7 +206,7 @@ the exact commands.
   and `/api/version` with 404.
 - `/etc/caddy/edge.env` is 0600; the Caddyfile is safe to read.
 - Caddy redacts cookies/Authorization in logs; `?k=` is deleted from the URI
-  field. 8443 has no access log.
+  field. 8443 has no access log. journald is capped at 500 MB / 30 days.
 - A browser carrying `?k=` gets the `Secure; HttpOnly; SameSite=Lax` cookie and
   a 303 to the cleaned URL. API clients are proxied unchanged.
 - Baseline HSTS, nosniff, frame-deny, referrer, Permissions-Policy and COOP are

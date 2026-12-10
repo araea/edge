@@ -35,6 +35,7 @@ STATIC_PATHS = [
     "/etc/systemd/system/edge-status.timer",
     "/etc/systemd/system/edge-backup.service",
     "/etc/systemd/system/edge-backup.timer",
+    "/etc/systemd/journald.conf.d/00-edge.conf",
     "/etc/ssh/sshd_config",
     "/etc/ssh/sshd_config.d/00-edge-hardening.conf",
     "/etc/ssh/sshd_config.d/99-wmslink.conf",
