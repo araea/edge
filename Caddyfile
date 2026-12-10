@@ -31,6 +31,8 @@ https://{$CHX_PUBLIC_IP} {
 		?Referrer-Policy "no-referrer"
 		?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
 		?Cross-Origin-Opener-Policy "same-origin"
+		?Cross-Origin-Resource-Policy "same-origin"
+		?X-Robots-Tag "noindex, nofollow"
 		-Server
 		-X-Powered-By
 		-Via
