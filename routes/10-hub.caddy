@@ -1,0 +1,17 @@
+# Service directory and live status. Static only — no extra process.
+redir /hub /hub/ 308
+
+handle_path /hub/* {
+	root * /var/www/hub
+	file_server
+
+	header {
+		?Cache-Control "no-cache"
+		?X-Robots-Tag "noindex, nofollow"
+		?Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	}
+
+	# The status collector replaces this file atomically every 30 s.
+	@status path /status.json
+	header @status Cache-Control "no-store"
+}

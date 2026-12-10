@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily Araea Edge backup at 03:40
+Documentation=https://github.com/araea/edge
+
+[Timer]
+OnCalendar=*-*-* 03:40:00
+RandomizedDelaySec=20m
+Persistent=true
+Unit=edge-backup.service
+
+[Install]
+WantedBy=timers.target

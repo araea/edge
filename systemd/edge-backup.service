@@ -1,0 +1,38 @@
+[Unit]
+Description=Araea Edge daily backup
+Documentation=https://github.com/araea/edge
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/edge/current/bin/edge backup
+User=root
+Group=root
+UMask=0077
+StateDirectory=edge
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+ReadWritePaths=/var/backups/edge
+MemoryHigh=192M
+MemoryMax=256M
+TasksMax=32
+TimeoutStartSec=300
+Nice=10
+IOSchedulingClass=idle

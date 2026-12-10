@@ -1,0 +1,26 @@
+{
+  "name": "Araea 服务台",
+  "short_name": "服务台",
+  "description": "个人云服务目录、链路与运行状态。",
+  "lang": "zh-CN",
+  "start_url": "/hub/",
+  "scope": "/hub/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c0f11",
+  "theme_color": "#0f1214",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

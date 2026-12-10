@@ -1,0 +1,26 @@
+# CHX cockpit is the default app for every path not claimed by an earlier
+# route file. New services added with `edge add` sort before 90 and win.
+@stream path /api/stream
+
+handle @stream {
+	reverse_proxy 127.0.0.1:8787 {
+		# Server-sent events must flush immediately.
+		flush_interval -1
+		header_up Host {upstream_hostport}
+		header_up -Authorization
+		transport http {
+			keepalive 55s
+		}
+	}
+}
+
+handle {
+	reverse_proxy 127.0.0.1:8787 {
+		header_up Host {upstream_hostport}
+		header_up -Authorization
+		# Node keeps idle sockets for 65s; close the pool before that.
+		transport http {
+			keepalive 55s
+		}
+	}
+}

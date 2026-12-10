@@ -1,0 +1,23 @@
+# Changelog
+
+## 1.0.0 — 2026-12-11
+
+First release of the consolidated edge.
+
+- Single-owner `/etc/caddy` layout: global Caddyfile + `routes/` + `apps/`.
+- Static service hub at `/hub/` with live status, latency, versions, 24h
+  availability, tunnel, certificate and host resource panels.
+- `edge` CLI: `validate`, `reload`, `add`, `remove`, `list`, `status`, `check`,
+  `doctor`, `cert`, `backup`, `logs`.
+- `edge-status.timer`: 30 s parallel probes, 24h hourly ring, 3-failure restart
+  with 5-minute cooldown.
+- `edge-backup.timer`: daily consistent SQLite + config + secret archive,
+  30-day retention, restore hints.
+- 8443 relay token moved to `/etc/caddy/edge.env` (0600); browser `?k=`
+  navigation is redirected to a clean URL after planting the cookie; API
+  clients are unchanged.
+- HTTP/3 (h1/h2/h3), baseline security headers, journald access log with the
+  relay token filtered.
+- Upstream keepalive set to 55 s (below the Node/Python 65 s idle timeout).
+- Installer validates before touching production, backs up config, health-checks
+  all public routes and rolls Caddy back on failure.

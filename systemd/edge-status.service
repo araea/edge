@@ -1,0 +1,38 @@
+[Unit]
+Description=Araea Edge status collector
+Documentation=https://github.com/araea/edge
+Wants=network-online.target
+After=network-online.target caddy.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/edge/current/bin/edge check --write --restart
+User=root
+Group=root
+StateDirectory=edge
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+ReadWritePaths=/var/www/hub
+MemoryHigh=48M
+MemoryMax=64M
+TasksMax=32
+TimeoutStartSec=25
+Nice=5

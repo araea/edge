@@ -1,0 +1,66 @@
+# Araea Edge — the single source of truth for the public TLS edge.
+#
+# Everything that owns a public route is a small file in routes/ or apps/.
+# The hub, the two apps and the WMS relay never edit this file.
+#
+# Environment (read by systemd from /etc/caddy/edge.env, mode 0600):
+#   CHX_PUBLIC_IP    public IPv4 used for the Let's Encrypt IP certificate
+#   WMSLINK_TOKEN    shared credential for the 8443 relay (yuantian + wmsout)
+{
+	auto_https disable_redirects
+	default_sni {$CHX_PUBLIC_IP}
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+https://{$CHX_PUBLIC_IP} {
+	tls {
+		issuer acme https://acme-v02.api.letsencrypt.org/directory {
+			profile shortlived
+			disable_http_challenge
+		}
+	}
+
+	# Baseline response headers. `?` fills in only what the app did not set,
+	# so each app keeps its stricter CSP / Permissions-Policy.
+	header {
+		?Strict-Transport-Security "max-age=31536000"
+		?X-Content-Type-Options "nosniff"
+		?X-Frame-Options "DENY"
+		?Referrer-Policy "no-referrer"
+		?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		?Cross-Origin-Opener-Policy "same-origin"
+		-Server
+		-X-Powered-By
+		-Via
+	}
+
+	# Local diagnostics are never exposed through the public edge.
+	@private path /healthz /api/health /api/access /api/refresh /api/version
+	respond @private 404
+
+	# SSE must not be buffered; everything else gets zstd/gzip.
+	@compressible not path /api/stream
+	encode @compressible zstd gzip
+
+	# One access log. The relay token is stripped from the URI; cookies and
+	# Authorization are redacted by Caddy. journald handles rotation.
+	log {
+		format filter {
+			wrap journald {
+				wrap json
+			}
+			fields {
+				request>uri query {
+					delete k
+				}
+			}
+		}
+	}
+
+	import routes/*.caddy
+}
+
+# Extra site blocks: the 8443 relay and the loopback update mirror.
+import apps/*.caddy

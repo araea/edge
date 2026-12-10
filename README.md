@@ -1,0 +1,244 @@
+# Araea Edge
+
+Single-owner TLS edge for a small personal cloud on one Aliyun ECS.
+
+It replaces a hand-edited Caddyfile that three projects used to rewrite, with a
+versioned directory of tiny route files, a service directory at `/hub/`, a
+30-second health collector and a daily consistent backup. No extra daemon: the
+hub is static, and the collector is a systemd timer.
+
+```
+Internet
+   │  :443 (h2/h3)                     :8443 (h2/h3)
+   ▼                                     ▼
+Caddy ── /hub/*        → static hub      Caddy ── wmsk cookie / ?k= → SSH tunnel
+      ── /yuantian/*   → 127.0.0.1:8788         └─ /out/*           → 127.0.0.1:9081
+      ── /*            → 127.0.0.1:8787
+      ── /api/stream   → 8787, flush -1
+
+edge-status.timer ── every 30s ── /var/www/hub/status.json
+edge-backup.timer ── daily 03:40 ── /var/backups/edge/edge-*.tar.zst
+```
+
+## Why this exists
+
+Before:
+
+- One 6.8 KB `/etc/caddy/Caddyfile`; CHX, yuantian and the WMS relay each edited
+  or re-injected into it. There were 27 timestamped backups.
+- `yuantian.health.timer` rewrote the shared Caddyfile every 30 seconds when it
+  thought the route was missing — a self-healing workaround for a config-ownership
+  problem.
+- The 8443 relay token was in the world-readable Caddyfile.
+- Caddy's upstream keepalive defaults to 2 minutes, while Node defaults to 5 s
+  and Python to 20 s. A reused upstream socket could be stale.
+- No backups, no unified health view, no HTTP/3, no certificate-expiry visibility.
+
+After:
+
+- **One owner**: this repository owns `/etc/caddy`. App deploys only restart
+  their own unit. Adding a service is `edge add`.
+- **Modular routes**: `routes/10-hub.caddy`, `20-yuantian.caddy`, `90-chx.caddy`.
+  New services sort before the CHX catch-all and win.
+- **Secrets out of config**: `/etc/caddy/edge.env` (0600), injected by systemd;
+  the Caddyfile only contains `{$WMSLINK_TOKEN}`.
+- **Browser token cleanup**: a `?k=` navigation plants the cookie and redirects
+  to the same URL without `k`; API clients are proxied unchanged (POST is never
+  turned into GET).
+- **HTTP/3** with h2 fallback, **zstd/gzip**, one journald access log with the
+  relay token filtered out.
+- **Service hub** at `/hub/`: live status, latency, versions, 24h availability,
+  tunnel, certificate, disk/memory/load.
+- **Backups**: SQLite `backup()` + tar.zst, 30-day retention, restore hints.
+- **Keepalive alignment**: Caddy closes idle upstreams at 55 s, below the apps'
+  65 s timeout.
+
+Measured on this box (loopback, before the edge rewrite): CHX `/api/snapshot`
+19.6 KB → 3.9 KB gzip in ~2.6 ms; yuantian workbench JSON 11.2 KB in ~1.5 ms;
+about 1,500 req/s at concurrency 8–10 with zero errors. The apps were never the
+bottleneck. This work targets the operational ceiling, not micro-benchmarks.
+
+## Layout
+
+```
+Caddyfile                 global options + main vhost + imports
+routes/                   public path routes, imported in lexical order
+apps/                     extra site blocks: 8443 relay, loopback update mirror
+hub/                      static service directory (no app process)
+lib/edge/                 stdlib-only status/backup/CLI code
+services/builtin.json     built-in service registry
+systemd/                  edge-status + edge-backup timers
+deploy/install.sh         server-side installer (root)
+deploy/update.sh          local uploader: git archive | ssh
+deploy/caddy.service.d/   Caddy env-file drop-in
+```
+
+Runtime paths:
+
+| Path | Purpose |
+| --- | --- |
+| `/etc/caddy/Caddyfile` | edge config (owned by this repo) |
+| `/etc/caddy/routes/*.caddy` | public routes |
+| `/etc/caddy/apps/*.caddy` | extra site blocks |
+| `/etc/caddy/edge.env` | `CHX_PUBLIC_IP`, `WMSLINK_TOKEN` (0600) |
+| `/etc/edge/services.json` | built-in service registry |
+| `/etc/edge/services.d/*.json` | `edge add` registry entries |
+| `/var/www/hub/` | static hub + `status.json` |
+| `/var/lib/edge/` | uptime + restart state (0700) |
+| `/var/backups/edge/` | config snapshots and daily archives (0700) |
+
+## Install / update
+
+Prerequisites on the server: Debian 13, Caddy 2.11+, `curl`, `openssl`,
+`zstd`, Python 3.11+, `systemd`. The SSH alias `bot` is used by the uploader.
+
+```sh
+# from a checkout, with a clean committed tree
+sh deploy/update.sh bot HEAD
+```
+
+The uploader:
+
+1. `git archive`s only committed files to `/opt/edge/releases/<sha>`.
+2. Backs up the current Caddyfile/routes/apps/drop-in to
+   `/var/backups/edge/config-<stamp>`.
+3. Validates the staged Caddyfile before touching production.
+4. Installs the hub, CLI, timers and Caddy drop-in; reloads Caddy.
+5. Checks `/hub/`, `/yuantian/livez`, `/` and the 8443 site; rolls Caddy back on
+   failure.
+
+The old `Caddyfile.bak-*` files are not used. Keep or archive them after the
+first successful install.
+
+### First install and the relay token
+
+`/etc/caddy/edge.env` is created from the existing Caddyfile token if present,
+otherwise a random token is generated. It is never committed. The same token is
+used by yuantian and wmsout, so rotating it requires updating all three:
+
+```sh
+sudoedit /etc/caddy/edge.env          # WMSLINK_TOKEN=...
+sudo systemctl reload caddy
+sudoedit /etc/yuantian/secret.toml    # gateway_key = "..."
+sudoedit /etc/wmsout/config.json      # gatewayKey = "..."
+sudo systemctl restart yuantian wmsout
+```
+
+## Add a service
+
+```sh
+# public: https://<ip>/notes/ -> 127.0.0.1:8790
+edge add notes --port 8790 --display-name "Notes" \
+  --desc "私人笔记" --icon globe --unit notes.service
+
+# private, Basic Auth (argon2id hash stored, never the password)
+edge add admin --port 8791 --path /admin/ --auth-user araea \
+  --display-name "管理台" --unit admin.service
+
+edge list
+edge remove notes
+```
+
+`edge add`:
+
+- checks the name/path/port and reserved prefixes;
+- writes `routes/<priority>-<name>.caddy` and
+  `services.d/<priority>-<name>.json`;
+- validates and reloads Caddy, rolling back the new files on failure;
+- probes the service and refreshes the hub.
+
+Defaults: priority 50, health path `/healthz`, `keepalive 55s`. Use
+`--no-health` to probe the TCP port instead. Put app-specific routes in
+`routes/` only through `edge add`; the CHX catch-all is `90-chx.caddy`, so keep
+custom priorities below 90.
+
+## Status
+
+```sh
+edge status          # one screen
+edge status --json   # raw collector output
+edge doctor          # validate + all service checks
+edge cert            # TLS / cert expiry / Alt-Svc / h3 listener
+```
+
+The timer writes `/var/www/hub/status.json` every 30 s. It probes services in
+parallel, keeps a 24-hour hourly availability ring, and restarts a unit after 3
+consecutive liveness failures (5-minute cooldown). Health endpoints are used
+for display; liveness endpoints are used for restart decisions, so a stale data
+source does not restart a healthy process.
+
+`/hub/` is public and contains no secrets: service names, paths, versions,
+latency, availability, aggregate host resources, certificate days and tunnel
+state. Detailed relay diagnostics stay on 8443 `/status?k=...`.
+
+## Backups
+
+```sh
+edge backup                 # create now
+edge backup --list
+edge backup --hint          # restore steps for the newest archive
+```
+
+Daily at 03:40 (±20 min, persistent). The archive contains:
+
+- CHX state (`history.json`, `model-ledger.ndjson`, `shift-history.json`,
+  `specs.json`);
+- a **consistent** SQLite copy of yuantian (SQLite `backup()` API, not a raw
+  copy of a live WAL);
+- `/etc/caddy` config and `edge.env`, `/etc/edge`, app unit files;
+- yuantian/wmsout secrets and SSH relay config;
+- WMS relay status snapshots and the tunnel guard.
+
+PDF caches and release artifacts are excluded. Archives are `0600` under
+`/var/backups/edge` (0700), 30-day retention. To restore, stop the apps, unpack
+to a temp dir, copy the SQLite file with the original owner/mode, remove stale
+`-wal`/`-shm`, then start the apps and reload Caddy. `edge backup --hint` prints
+the exact commands.
+
+## Security model
+
+- App backends bind loopback only: CHX 8787, yuantian 8788, wmsout 9081.
+- Caddy is the only public listener: 443 (both sites), 8443 (relay), plus SSH
+  on 22/80/2222/22022 for the relay's restricted tunnel user.
+- The public edge blocks `/healthz`, `/api/health`, `/api/access`, `/api/refresh`
+  and `/api/version` with 404.
+- `/etc/caddy/edge.env` is 0600; the Caddyfile is safe to read.
+- Caddy redacts cookies/Authorization in logs; `?k=` is deleted from the URI
+  field. 8443 has no access log.
+- A browser carrying `?k=` gets the `Secure; HttpOnly; SameSite=Lax` cookie and
+  a 303 to the cleaned URL. API clients are proxied unchanged.
+- Baseline HSTS, nosniff, frame-deny, referrer, Permissions-Policy and COOP are
+  defaulted with `?`, so app-specific stricter values win.
+
+## HTTP/3
+
+`servers { protocols h1 h2 h3 }` is enabled. Caddy listens on UDP 443/8443, and
+sends `Alt-Svc`. For clients outside the host, add an Aliyun security-group rule:
+**inbound UDP 443 (and UDP 8443 if you use QUIC on the relay)**. Browsers fall
+back to h2 automatically if UDP is blocked; `edge cert` shows whether Alt-Svc is
+present and whether the listener exists.
+
+## Troubleshooting
+
+```sh
+systemctl status caddy edge-status.timer edge-backup.timer
+journalctl -u caddy -n 80 --no-pager
+journalctl -u edge-status -n 40 --no-pager
+edge doctor
+edge logs -n 80
+```
+
+- **Caddy won't reload**: run `caddy validate --config /etc/caddy/Caddyfile
+  --adapter caddyfile` with `/etc/caddy/edge.env` sourced. The installer already
+  does this and restores the previous config on failure.
+- **Hub shows stale**: check `systemctl status edge-status.timer` and
+  `/var/www/hub/status.json`; the page flags a status file older than 90 s.
+- **8443 returns 404**: expected without a token/cookie. Check
+  `/status?k=$WMSLINK_TOKEN`; if that also 404s, verify `WMSLINK_TOKEN` in
+  `/etc/caddy/edge.env` matches the URL and that yuantian/wmsout still use it.
+- **Tunnel offline**: `systemctl status wmslink-tunnel-guard.timer`; the Caddy
+  site intentionally serves the offline page instead of a bare 502.
+
+## License
+
+MIT

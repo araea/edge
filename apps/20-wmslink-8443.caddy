@@ -1,0 +1,173 @@
+# WmsLink public relay — https://<public-ip>:8443
+#
+# Upstreams are SSH reverse tunnels from the warehouse PC (9080, primary) and
+# the GL-SFT1200 backup (9090). Both can accept a connection and then never
+# return data after the underlying path dies, so dial timeouts are short and
+# the guard cleans zombie sessions separately.
+#
+# Authentication: ?k=<token> or the one-year wmsk cookie. No credential -> 404.
+# The token itself lives in /etc/caddy/edge.env (0600), never in this file.
+#
+# A browser navigation carrying ?k is redirected to the same URL without k
+# after the cookie is planted. API clients (Accept not text/html) keep the
+# original behavior, so POST bodies are never turned into GETs.
+https://{$CHX_PUBLIC_IP}:8443 {
+	tls {
+		issuer acme https://acme-v02.api.letsencrypt.org/directory {
+			profile shortlived
+			disable_http_challenge
+		}
+	}
+
+	header {
+		?Strict-Transport-Security "max-age=31536000"
+		?X-Content-Type-Options "nosniff"
+		?Referrer-Policy "no-referrer"
+		?X-Frame-Options "DENY"
+		-Server
+		-X-Powered-By
+		-Via
+	}
+	header X-Robots-Tag "noindex, nofollow"
+
+	# ---------------- status pages (available even when the tunnel is dead) ----------------
+	@status_cookie {
+		path /status /status.json
+		header Cookie *wmsk={$WMSLINK_TOKEN}*
+	}
+	@status_token {
+		path /status /status.json
+		query k={$WMSLINK_TOKEN}
+	}
+	handle @status_cookie {
+		root * /var/lib/wmslink
+		rewrite * /status.json
+		file_server
+		header Content-Type "application/json; charset=utf-8"
+		header Cache-Control "no-store"
+	}
+	handle @status_token {
+		root * /var/lib/wmslink
+		rewrite * /status.json
+		file_server
+		header Content-Type "application/json; charset=utf-8"
+		header Cache-Control "no-store"
+	}
+
+	# Backup relay watchdog state (GL-SFT1200), independent of the primary.
+	@backup_cookie {
+		path /backup /backup.json
+		header Cookie *wmsk={$WMSLINK_TOKEN}*
+	}
+	@backup_token {
+		path /backup /backup.json
+		query k={$WMSLINK_TOKEN}
+	}
+	handle @backup_cookie {
+		root * /var/lib/wmslink
+		rewrite * /relay-backup.json
+		file_server
+		header Content-Type "application/json; charset=utf-8"
+		header Cache-Control "no-store"
+	}
+	handle @backup_token {
+		root * /var/lib/wmslink
+		rewrite * /relay-backup.json
+		file_server
+		header Content-Type "application/json; charset=utf-8"
+		header Cache-Control "no-store"
+	}
+
+	# ---------------- direct outbound API /out/* (Bearer token at wmsout) ----------------
+	@wmsout path /out /out/*
+	handle @wmsout {
+		uri strip_prefix /out
+		reverse_proxy 127.0.0.1:9081 {
+			header_up Host {host}
+			header_up -X-Real-IP
+			transport http {
+				dial_timeout 2s
+				response_header_timeout 60s
+				keepalive 30s
+			}
+		}
+	}
+
+	# ---------------- browser navigation: plant cookie and clean the URL ----------------
+	@token_page {
+		method GET
+		query k={$WMSLINK_TOKEN}
+		header Accept *text/html*
+	}
+	handle @token_page {
+		header Set-Cookie "wmsk={$WMSLINK_TOKEN}; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax"
+		route {
+			uri query -k
+			redir {http.request.uri} 303
+		}
+	}
+
+	# ---------------- API / non-browser clients: proxy without redirect ----------------
+	@token query k={$WMSLINK_TOKEN}
+	handle @token {
+		reverse_proxy 127.0.0.1:9080 127.0.0.1:9090 {
+			header_up Host {http.request.host}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Port 8443
+			header_up X-Real-IP {http.request.remote.host}
+			header_up -Authorization
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 20s
+				keepalive 30s
+			}
+			lb_policy first
+			fail_duration 30s
+			lb_try_duration 8s
+			lb_try_interval 200ms
+		}
+	}
+
+	# ---------------- cookie-authenticated browser traffic ----------------
+	@authed header Cookie *wmsk={$WMSLINK_TOKEN}*
+	handle @authed {
+		reverse_proxy 127.0.0.1:9080 127.0.0.1:9090 {
+			header_up Host {http.request.host}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Port 8443
+			header_up X-Real-IP {http.request.remote.host}
+			header_up -Authorization
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 20s
+				keepalive 30s
+			}
+			lb_policy first
+			fail_duration 30s
+			lb_try_duration 8s
+			lb_try_interval 200ms
+		}
+	}
+
+	# No token and no cookie: reveal nothing.
+	handle {
+		respond 404
+	}
+
+	# ---------------- upstream failure UI ----------------
+	handle_errors {
+		@api path /out /out/*
+		handle @api {
+			respond "{err.status_code} {err.status_text}" {err.status_code}
+		}
+		handle {
+			root * /var/www/wmslink
+			rewrite * /offline.html
+			file_server
+			header X-WmsLink-State "tunnel-offline"
+			header Retry-After "5"
+			header Cache-Control "no-store, must-revalidate"
+			header X-Robots-Tag "noindex, nofollow"
+		}
+	}
+}

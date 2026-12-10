@@ -1,0 +1,80 @@
+{
+  "services": [
+    {
+      "id": "hub",
+      "name": "服务台",
+      "desc": "服务目录、链路与系统状态，一页看完。",
+      "url": "/hub/",
+      "path": "/hub/",
+      "health": "self",
+      "unit": null,
+      "restart": false,
+      "public": true,
+      "icon": "hub",
+      "kind": "directory",
+      "priority": 10
+    },
+    {
+      "id": "chx",
+      "name": "CHX · 总装驾驶舱",
+      "desc": "实时班次产量、白夜班对比、车型投产与运营预警。",
+      "url": "/",
+      "path": "/",
+      "health": "http://127.0.0.1:8787/healthz",
+      "liveness": "http://127.0.0.1:8787/api/version",
+      "version_url": "http://127.0.0.1:8787/api/version",
+      "unit": "chx-cockpit.service",
+      "restart": true,
+      "public": true,
+      "icon": "chx",
+      "kind": "web",
+      "priority": 20
+    },
+    {
+      "id": "yuantian",
+      "name": "远天 · 排序台",
+      "desc": "生产日 → 周期 → 部位 → 序 → 看板，现场核对与纸单导出。",
+      "url": "/yuantian/",
+      "path": "/yuantian/",
+      "health": "http://127.0.0.1:8788/healthz",
+      "liveness": "http://127.0.0.1:8788/livez",
+      "version_url": "http://127.0.0.1:8788/api/status",
+      "unit": "yuantian.service",
+      "restart": true,
+      "public": true,
+      "icon": "yuantian",
+      "kind": "web",
+      "priority": 30
+    },
+    {
+      "id": "wmslink",
+      "name": "WMS · 内网转接",
+      "desc": "仓库内网看板与出库单，经 SSH 反向隧道转出。",
+      "url": "https://{public_ip}:8443/",
+      "path": null,
+      "health_file": "/var/lib/wmslink/status.json",
+      "unit": null,
+      "restart": false,
+      "public": false,
+      "icon": "relay",
+      "kind": "relay",
+      "priority": 40
+    },
+    {
+      "id": "wmsout",
+      "name": "WMS · 直连出库",
+      "desc": "Go 出库服务，复用同一条内网隧道，供机器人与脚本调用。",
+      "url": null,
+      "path": null,
+      "health": "http://127.0.0.1:9081/",
+      "liveness": "http://127.0.0.1:9081/",
+      "accept_any_http": true,
+      "unit": "wmsout.service",
+      "restart": true,
+      "public": false,
+      "icon": "outbox",
+      "kind": "api",
+      "priority": 50
+    }
+  ]
+}

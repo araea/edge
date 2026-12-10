@@ -1,0 +1,31 @@
+# 远天排序台：/yuantian/* -> 127.0.0.1:8788
+#
+# The app already emits CSP, Referrer-Policy, X-Robots-Tag and
+# X-Content-Type-Options. The `?` defaults below only add proxy-level policy
+# and never overwrite a stricter upstream value.
+redir /yuantian /yuantian/ 308
+
+handle_path /yuantian/* {
+	header {
+		?Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		?Cross-Origin-Opener-Policy "same-origin"
+		?Cross-Origin-Resource-Policy "same-origin"
+		?X-Frame-Options "DENY"
+		-Server
+	}
+
+	reverse_proxy 127.0.0.1:8788 {
+		# /livez only says the HTTP process answers. A stalled collector must
+		# not turn the cached page into a 502; strict health is /healthz.
+		health_uri /livez
+		health_interval 15s
+		health_timeout 3s
+
+		# Caddy's upstream keepalive default is 2m, while the Python server
+		# closes idle connections at 65s. Stay below the upstream timeout so
+		# a reused socket is never a stale one.
+		transport http {
+			keepalive 55s
+		}
+	}
+}

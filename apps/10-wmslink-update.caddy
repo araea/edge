@@ -1,0 +1,15 @@
+# Fleet update mirror.
+#
+# The WmsLink client reaches this through its already-authenticated SSH
+# reverse tunnel (permitopen 127.0.0.1:8099). It is never exposed publicly.
+# Keep the console log: the guard reads `cur=`/`host=` from journald as the
+# fleet version table.
+http://127.0.0.1:8099 {
+	bind 127.0.0.1
+	root * /var/www/wmslink
+	file_server
+	header -Server
+	log {
+		format console
+	}
+}

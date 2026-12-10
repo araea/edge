@@ -1,0 +1,12 @@
+[Unit]
+Description=Collect Araea Edge health every 30 seconds
+Documentation=https://github.com/araea/edge
+
+[Timer]
+OnBootSec=25s
+OnUnitActiveSec=30s
+AccuracySec=5s
+Unit=edge-status.service
+
+[Install]
+WantedBy=timers.target

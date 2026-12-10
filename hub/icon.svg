@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Araea 服务台">
+  <defs>
+    <linearGradient id="bg" x1="64" y1="40" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1b2428"/>
+      <stop offset="1" stop-color="#0c1113"/>
+    </linearGradient>
+    <linearGradient id="fg" x1="152" y1="400" x2="382" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#39c7b4"/>
+      <stop offset="1" stop-color="#c8fbee"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="#090c0e"/>
+  <rect x="26" y="26" width="460" height="460" rx="94" fill="url(#bg)" stroke="#2a3a3d" stroke-width="2"/>
+  <path d="M128 402 255 108l127 294" fill="none" stroke="url(#fg)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M184 300h142" fill="none" stroke="url(#fg)" stroke-width="34" stroke-linecap="round"/>
+  <circle cx="255" cy="402" r="18" fill="#b9f5e8"/>
+</svg>
