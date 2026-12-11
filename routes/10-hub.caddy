@@ -11,6 +11,10 @@ handle_path /hub/* {
 		?Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	}
 
+	# Caddy does not know .webmanifest by default; nosniff makes that fatal.
+	@manifest path /manifest.webmanifest
+	header @manifest Content-Type "application/manifest+json; charset=utf-8"
+
 	# The status collector replaces this file atomically every 30 s.
 	@status path /status.json
 	header @status Cache-Control "no-store"
