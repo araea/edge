@@ -35,6 +35,9 @@
   --outline-strong: rgba(230, 239, 235, 0.18);
 
   --primary: #78e8d6;
+  --mark-start: #d9fff9;
+  --mark-end: #39c4b0;
+  --mark-dot: #eafffb;
   --on-primary: #003731;
   --primary-container: #0b4b43;
   --on-primary-container: #b8fff2;
@@ -126,6 +129,9 @@
   --outline-strong: rgba(19, 32, 27, 0.19);
 
   --primary: #006b5f;
+  --mark-start: #0a7467;
+  --mark-end: #005148;
+  --mark-dot: #006b5f;
   --on-primary: #ffffff;
   --primary-container: #b7f0e4;
   --on-primary-container: #00201b;
