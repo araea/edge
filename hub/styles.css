@@ -1116,6 +1116,13 @@ h1 {
   outline: 0;
 }
 
+@media (max-width: 1024px) {
+  /* iOS zooms focused fields below 16px; keep the toolbar stable. */
+  .search input {
+    font-size: 16px;
+  }
+}
+
 .search kbd {
   display: inline-flex;
   align-items: center;
@@ -2119,11 +2126,6 @@ body[data-connection="offline"] .overview {
   .search {
     width: 100%;
     max-width: none;
-  }
-
-  .search input {
-    /* iOS zooms focused fields below 16px; keep the toolbar stable. */
-    font-size: 16px;
   }
 
   .filters {

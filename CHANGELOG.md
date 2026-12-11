@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 — 2026-12-11
+
+- Keep the hub search field at 16 px on every touch-sized viewport (up to
+  1024 px), preventing iOS Safari from zooming the page when search is focused.
+  The desktop field keeps the denser 13 px type.
+
 ## 1.2.0 — 2026-12-11
 
 - **Hub redesign** around a Material 3 Expressive token system and Apple HIG
