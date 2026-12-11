@@ -30,6 +30,10 @@ https://{$CHX_PUBLIC_IP}:8443 {
 	}
 	header X-Robots-Tag "noindex, nofollow"
 
+	# Compress relay traffic; the warehouse uplink is the scarce resource.
+	# PDFs and already-encoded responses are left alone by Caddy's encoder.
+	encode zstd gzip
+
 	# ---------------- status pages (available even when the tunnel is dead) ----------------
 	@status_cookie {
 		path /status /status.json
