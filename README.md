@@ -131,7 +131,7 @@ sudo systemctl restart yuantian wmsout
 edge add notes --port 8790 --display-name "Notes" \
   --desc "私人笔记" --icon globe --unit notes.service
 
-# private, Basic Auth (argon2id hash stored, never the password)
+# private: Basic Auth (argon2id hash stored, never the password)
 edge add admin --port 8791 --path /admin/ --auth-user araea \
   --display-name "管理台" --unit admin.service
 

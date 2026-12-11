@@ -235,7 +235,7 @@ def cmd_add(args: argparse.Namespace) -> int:
         "port": port,
         "unit": args.unit or None,
         "restart": bool(args.unit),
-        "public": not bool(args.auth_user) and not bool(args.private),
+        "public": not bool(args.auth_user),
         "auth": bool(args.auth_user),
         "icon": args.icon or "globe",
         "kind": args.kind or "web",
@@ -423,7 +423,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--kind", default="web")
     p.add_argument("--priority", type=int, default=50)
     p.add_argument("--auth-user", help="启用 Basic Auth 的用户名")
-    p.add_argument("--private", action="store_true", help="不在服务台显示为公开")
     p.add_argument("--preserve-host", action="store_true", help="保留原始 Host（默认改为回环 upstream host）")
     p.add_argument("--dry-run", action="store_true", help="只打印将写入的文件")
     p.set_defaults(func=cmd_add)
