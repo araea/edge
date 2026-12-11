@@ -167,7 +167,7 @@ def h3_listener() -> bool:
 
 
 def probe_tls(ip: str) -> dict[str, Any]:
-    """Fetch /hub/ through Caddy's real TLS listener and decode the served cert."""
+    """Fetch / through Caddy's real TLS listener and decode the served cert."""
     started = time.perf_counter()
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.check_hostname = False
@@ -179,7 +179,7 @@ def probe_tls(ip: str) -> dict[str, Any]:
                 version = tls.version()
                 cipher = tls.cipher()
                 request = (
-                    f"GET /hub/ HTTP/1.1\r\nHost: {ip}\r\n"
+                    f"GET / HTTP/1.1\r\nHost: {ip}\r\n"
                     f"User-Agent: edge-status/{VERSION}\r\nAccept: text/html\r\n"
                     "Connection: close\r\n\r\n"
                 )

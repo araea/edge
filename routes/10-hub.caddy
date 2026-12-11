@@ -1,7 +1,11 @@
-# Service directory and live status. Static only — no extra process.
-redir /hub /hub/ 308
+# The service directory owns the root: /, /status.json and its small shell.
+# /hub/* is kept as a redirect for old links.
+redir /hub / 308
+redir /hub/* / 308
 
-handle_path /hub/* {
+@hub path / /index.html /styles.css /app.js /manifest.webmanifest /icon.svg /icon-180.png /icon-192.png /icon-512.png /status.json
+
+handle @hub {
 	root * /var/www/hub
 	file_server
 

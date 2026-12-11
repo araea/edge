@@ -385,7 +385,25 @@
     }, REFRESH_MS);
   }
 
+  function clearLegacyChxShell() {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.getRegistrations().then((regs) => {
+      for (const reg of regs) {
+        const script = reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || "";
+        if (new URL(reg.scope).pathname === "/" && script.endsWith("/sw.js")) {
+          reg.unregister().catch(() => {});
+        }
+      }
+    }).catch(() => {});
+    if ("caches" in window) {
+      caches.keys()
+        .then((keys) => Promise.all(keys.filter((key) => key.startsWith("chx-cockpit-shell-")).map((key) => caches.delete(key))))
+        .catch(() => {});
+    }
+  }
+
   function init() {
+    clearLegacyChxShell();
     applyTheme(preferredTheme());
     tickClock();
     window.setInterval(tickClock, 1000);

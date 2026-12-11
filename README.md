@@ -3,7 +3,7 @@
 Single-owner TLS edge for a small personal cloud on one Aliyun ECS.
 
 It replaces a hand-edited Caddyfile that three projects used to rewrite, with a
-versioned directory of tiny route files, a service directory at `/hub/`, a
+versioned directory of tiny route files, a service directory at `/`, a
 30-second health collector and a daily consistent backup. No extra daemon: the
 hub is static, and the collector is a systemd timer.
 
@@ -13,10 +13,10 @@ hub is static, and the collector is a systemd timer.
 Internet
    │  :443 (h2/h3)                     :8443 (h2/h3)
    ▼                                     ▼
-Caddy ── /hub/*        → static hub      Caddy ── wmsk cookie / ?k= → SSH tunnel
-      ── /yuantian/*   → 127.0.0.1:8788         └─ /out/*           → 127.0.0.1:9081
-      ── /*            → 127.0.0.1:8787
-      ── /api/stream   → 8787, flush -1
+Caddy ── /              → static hub      Caddy ── wmsk cookie / ?k= → SSH tunnel
+      ── /chx/*         → 127.0.0.1:8787         └─ /out/*           → 127.0.0.1:9081
+      ── /yuantian/*    → 127.0.0.1:8788
+      ── /chx/api/stream → 8787, flush -1
 
 edge-status.timer ── every 30s ── /var/www/hub/status.json
 edge-backup.timer ── daily 03:40 ── /var/backups/edge/edge-*.tar.zst
@@ -41,8 +41,8 @@ After:
 - **One owner**: this repository owns `/etc/caddy`. App deploys only restart
   their own unit. Adding a service is `edge add`.
 - **Modular routes**: `routes/05-private.caddy`, `10-hub.caddy`,
-  `20-yuantian.caddy`, `90-chx.caddy`. New services sort before the CHX
-  catch-all and win.
+  `20-yuantian.caddy`, `30-chx.caddy`, `99-default.caddy`. New services sort
+  before the final 404 handler and win.
 - **Secrets out of config**: `/etc/caddy/edge.env` (0600), injected by systemd;
   the Caddyfile only contains `{$WMSLINK_TOKEN}`.
 - **Browser token cleanup**: a `?k=` navigation plants the cookie and redirects
@@ -50,7 +50,7 @@ After:
   turned into GET).
 - **HTTP/3** with h2 fallback, **zstd/gzip**, one journald access log with the
   relay token filtered out.
-- **Service hub** at `/hub/`: live status, latency, versions, 24h availability,
+- **Service hub** at `/`: live status, latency, versions, 24h availability,
   tunnel, certificate, disk/memory/load.
 - **Backups**: SQLite `backup()` + tar.zst, 30-day retention, restore hints.
 - **Keepalive alignment**: Caddy closes idle upstreams at 55 s, below the apps'
@@ -107,7 +107,7 @@ The uploader:
    `/var/backups/edge/config-<stamp>`.
 3. Validates the staged Caddyfile before touching production.
 4. Installs the hub, CLI, timers and Caddy drop-in; reloads Caddy.
-5. Checks `/hub/`, `/yuantian/livez`, `/` and the 8443 site; rolls Caddy back on
+5. Checks `/`, `/chx/`, `/yuantian/livez` and the 8443 site; rolls Caddy back on
    failure.
 
 The old `Caddyfile.bak-*` files are not used. Keep or archive them after the
@@ -153,7 +153,7 @@ edge remove notes
 Defaults: priority 50, health path `/healthz`, `keepalive 55s`, and
 `Host: 127.0.0.1:<port>` upstream. Use `--preserve-host` if the app needs the
 public Host header, and `--no-health` to probe the TCP port instead. Put app-specific routes in
-`routes/` only through `edge add`; the CHX catch-all is `90-chx.caddy`, so keep
+`routes/` only through `edge add`; the final 404 handler is `99-default.caddy`, so keep
 custom priorities below 90.
 
 ## Status
@@ -171,7 +171,7 @@ consecutive liveness failures (5-minute cooldown). Health endpoints are used
 for display; liveness endpoints are used for restart decisions, so a stale data
 source does not restart a healthy process.
 
-`/hub/` is public and contains no secrets: service names, paths, versions,
+`/` is public and contains no secrets: service names, paths, versions,
 latency, availability, aggregate host resources (no hostname or kernel build),
 certificate days and tunnel state. Set `EDGE_HOST_LABEL` if you want a different
 label in the JSON. Detailed relay diagnostics stay on 8443 `/status?k=...`.

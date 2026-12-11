@@ -1,0 +1,4 @@
+# Anything not claimed by a service is a real 404, not the old CHX SPA.
+handle {
+	respond 404
+}

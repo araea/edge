@@ -1,7 +1,7 @@
 # Local diagnostics are never exposed through the public edge.
-# This must be a handle, not a site-level respond: the CHX catch-all is also a
-# handle, and handle blocks are mutually exclusive in source order.
-@private path /healthz /api/health /api/access /api/refresh /api/version
+# This must be a handle, not a site-level respond: service routes are handles,
+# and handle blocks are mutually exclusive in source order.
+@private path /healthz /api/health /api/access /api/refresh /api/version /chx/healthz /chx/api/health /chx/api/access /chx/api/refresh /chx/api/version
 
 handle @private {
 	respond 404

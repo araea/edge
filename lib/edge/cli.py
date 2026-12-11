@@ -32,7 +32,7 @@ from .common import (
 )
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,30}$")
-RESERVED_PATHS = {"/", "/hub/", "/yuantian/", "/out/", "/api/", "/healthz"}
+RESERVED_PATHS = {"/", "/hub/", "/chx/", "/yuantian/", "/out/", "/api/", "/healthz"}
 BUILTIN_IDS = {"hub", "chx", "yuantian", "wmslink", "wmsout"}
 
 

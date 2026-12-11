@@ -195,10 +195,8 @@ sleep 1
 ok=1
 resolve_host=$CHX_PUBLIC_IP
 
-if ! curl -fsS -k --noproxy '*' --max-time 5 --resolve "$resolve_host:443:127.0.0.1" "https://$resolve_host/hub/" >/dev/null 2>&1; then
-	say "健康检查：/hub/ 不可达"
-	ok=0
-fi
+code=$(curl -s -k --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' --resolve "$resolve_host:443:127.0.0.1" "https://$resolve_host/chx/" 2>/dev/null || true)
+case "$code" in 200|502|503) ;; *) say "健康检查：/chx/ 返回 $code"; ok=0 ;; esac
 if systemctl is-active --quiet yuantian.service; then
 	yt_tmp=$(mktemp /tmp/edge-yt.XXXXXX)
 	yt_code=$(curl -s -k --noproxy '*' --max-time 5 --resolve "$resolve_host:443:127.0.0.1" -o "$yt_tmp" -w '%{http_code}' "https://$resolve_host/yuantian/livez" 2>/dev/null || true)

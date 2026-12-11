@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0 — 2026-12-11
+
+- **Root is the service hub**: `/` serves the directory, `/status.json` and the
+  hub shell; `/hub/*` 308s to `/`. `/chx/*` is the cockpit, `/yuantian/*` stays.
+- **CHX moved to `/chx/`**: `routes/30-chx.caddy` strips the prefix; the app
+  injects `<base href="/chx/">`, and its manifest, Service Worker, API/SSE and
+  CSV links are base-path aware. Old root-scoped CHX workers/caches are cleaned.
+- **Explicit 404**: `routes/99-default.caddy` replaces the old CHX catch-all;
+  unknown paths no longer render the cockpit SPA.
+- **Diagnostics**: `/chx/healthz` and `/chx/api/{health,access,refresh,version}`
+  are blocked at the edge alongside the root equivalents.
+- **Status**: the TLS probe now fetches `/`; installer health checks `/`,
+  `/chx/` and `/yuantian/livez`; `edge add` reserves `/chx/`.
+
 ## 1.0.0 — 2026-12-11
 
 First release of the consolidated edge.

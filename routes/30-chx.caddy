@@ -1,0 +1,24 @@
+# CHX cockpit: /chx/* -> 127.0.0.1:8787. Caddy strips the prefix; the app
+# injects <base href="/chx/"> into its shell and uses relative API URLs.
+redir /chx /chx/ 308
+
+handle_path /chx/* {
+	route {
+		@stream path /api/stream
+		reverse_proxy @stream 127.0.0.1:8787 {
+			flush_interval -1
+			header_up Host {upstream_hostport}
+			header_up -Authorization
+			transport http {
+				keepalive 55s
+			}
+		}
+		reverse_proxy 127.0.0.1:8787 {
+			header_up Host {upstream_hostport}
+			header_up -Authorization
+			transport http {
+				keepalive 55s
+			}
+		}
+	}
+}
