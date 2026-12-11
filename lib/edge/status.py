@@ -82,7 +82,7 @@ def probe_http(url: str | None, *, accept_any: bool = False, timeout: float = HT
             body = exc.read(65536)
         except OSError:
             body = b""
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+    except Exception as exc:  # http.client.RemoteDisconnected/BadStatusLine included
         return {
             "url": url,
             "reached": False,

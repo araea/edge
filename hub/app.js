@@ -276,9 +276,9 @@
     }
     $("pulse").style.setProperty("--pulse-color", state === "down" ? "var(--bad)" : state === "degraded" ? "var(--warn)" : "var(--ok)");
     $("pulse").style.visibility = state === "unknown" ? "hidden" : "visible";
-    if (data.generated_at_iso) {
-      const parsed = new Date(data.generated_at_iso);
-      setText("generated", Number.isNaN(parsed.getTime()) ? "—" : `采集 ${fmtShort.format(parsed)}`);
+    const generatedAt = Number(data.generated_at);
+    if (Number.isFinite(generatedAt) && generatedAt > 0) {
+      setText("generated", `采集 ${fmtShort.format(new Date(generatedAt * 1000))}`);
     }
   }
 
