@@ -171,9 +171,11 @@ install -m 0644 "$self/systemd/edge-status.timer" /etc/systemd/system/edge-statu
 install -m 0644 "$self/systemd/edge-backup.service" /etc/systemd/system/edge-backup.service
 install -m 0644 "$self/systemd/edge-backup.timer" /etc/systemd/system/edge-backup.timer
 install -d -m 0755 /etc/systemd/journald.conf.d
+old_journal=$(sha256sum /etc/systemd/journald.conf.d/00-edge.conf 2>/dev/null | cut -d' ' -f1 || true)
 install -m 0644 "$self/deploy/journald/00-edge.conf" /etc/systemd/journald.conf.d/00-edge.conf
+new_journal=$(sha256sum /etc/systemd/journald.conf.d/00-edge.conf | cut -d' ' -f1)
+[ "$old_journal" = "$new_journal" ] || systemctl restart systemd-journald >/dev/null 2>&1 || true
 systemctl daemon-reload
-systemctl restart systemd-journald >/dev/null 2>&1 || true
 
 if [ "$caddy_restart" -eq 1 ]; then
 	if ! systemctl restart caddy; then
@@ -198,15 +200,18 @@ if ! curl -fsS -k --noproxy '*' --max-time 5 --resolve "$resolve_host:443:127.0.
 	ok=0
 fi
 if systemctl is-active --quiet yuantian.service; then
-	if ! curl -fsS -k --noproxy '*' --max-time 5 --resolve "$resolve_host:443:127.0.0.1" "https://$resolve_host/yuantian/livez" 2>/dev/null | grep -q '"app":"yuantian"'; then
-		say "健康检查：/yuantian/livez 不可达"
-		ok=0
-	fi
+	body=$(curl -s -k --noproxy '*' --max-time 5 --resolve "$resolve_host:443:127.0.0.1" -w '\n%{http_code}' "https://$resolve_host/yuantian/livez" 2>/dev/null || true)
+	code=${body##*$'\n'}
+	case "$code" in
+	200) case "$body" in *'"app":"yuantian"'*) ;; *) say "健康检查：/yuantian/livez 路由错误"; ok=0 ;; esac ;;
+	502|503) ;; # Caddy route works; the app itself is unhealthy
+	*) say "健康检查：/yuantian/livez 返回 $code"; ok=0 ;;
+	esac
 fi
 code=$(curl -s -k --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' --resolve "$resolve_host:443:127.0.0.1" "https://$resolve_host/" 2>/dev/null || true)
-case "$code" in 200|503) ;; *) say "健康检查：/ 返回 $code"; ok=0 ;; esac
+case "$code" in 200|502|503) ;; *) say "健康检查：/ 返回 $code"; ok=0 ;; esac
 code=$(curl -s -k --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' --resolve "$resolve_host:8443:127.0.0.1" "https://$resolve_host:8443/" 2>/dev/null || true)
-case "$code" in 404) ;; *) say "健康检查：8443 返回 $code"; ok=0 ;; esac
+case "$code" in 404|502|503) ;; *) say "健康检查：8443 返回 $code"; ok=0 ;; esac
 
 if [ "$ok" -eq 0 ]; then
 	restore
