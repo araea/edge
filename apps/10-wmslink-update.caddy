@@ -5,7 +5,9 @@
 # Keep the console log: the guard reads `cur=`/`host=` from journald as the
 # fleet version table.
 http://127.0.0.1:8099 {
-	bind 127.0.0.1
+	bind 127.0.0.1 {
+		protocols h1
+	}
 	root * /var/www/wmslink
 	file_server
 	header -Server
