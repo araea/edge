@@ -27,7 +27,10 @@ RestrictNamespaces=yes
 RestrictRealtime=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
-CapabilityBoundingSet=
+# Root without DAC_OVERRIDE cannot read the 0700 app state dirs; this is the
+# only capability the backup needs.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+AmbientCapabilities=CAP_DAC_READ_SEARCH
 SystemCallArchitectures=native
 ReadWritePaths=/var/backups/edge
 MemoryHigh=192M
