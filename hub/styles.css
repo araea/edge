@@ -1509,7 +1509,7 @@ h1 {
 .uptime-strip span {
   height: 100%;
   border-radius: 2px;
-  background: var(--track);
+  background: transparent;
   opacity: 0.9;
   transition:
     background-color var(--duration-base) var(--ease-standard),
@@ -1530,9 +1530,9 @@ h1 {
 }
 
 .uptime-strip span[data-level="empty"] {
-  background: var(--track);
+  background: transparent;
   box-shadow: none;
-  opacity: 0.55;
+  opacity: 1;
 }
 
 .uptime-strip span:hover {
