@@ -75,14 +75,26 @@ def summarize(status: dict[str, Any]) -> str:
     caddy = status.get("caddy", {})
     availability = summary.get("availability_24h")
     avg_latency = summary.get("avg_latency_ms")
+    collector = status.get("collector") or {}
+    backup = status.get("backup") or {}
+    backup_age = backup.get("last_age_s")
+    if backup.get("timer_active") is True:
+        backup_state = "定时器开"
+    elif backup.get("timer_active") is False:
+        backup_state = "定时器关"
+    else:
+        backup_state = "定时器未知"
+    backup_age_text = "—" if backup_age is None else f"{backup_age // 3600} 小时前"
     lines = [
-        f"Edge {status.get('edge', {}).get('version', VERSION)} · {status.get('generated_at_iso', '')}",
+        f"Edge {status.get('edge', {}).get('version', VERSION)} · {status.get('generated_at_iso', '')}"
+        f" · 采集 {collector.get('duration_ms', '?')} ms",
         f"服务 {summary.get('up', 0)} 在线 / {summary.get('degraded', 0)} 降级 / {summary.get('down', 0)} 离线"
         f"（共 {summary.get('total', 0)}） · 24h 可用率 {availability if availability is not None else '?'}%"
         f" · 平均延迟 {avg_latency if avg_latency is not None else '?'} ms",
         f"Caddy {caddy.get('version') or '?'} · {caddy.get('status')} · TLS {caddy.get('tls') or '?'}"
         f" · 证书 {caddy.get('cert_days') if caddy.get('cert_days') is not None else '?'} 天"
         f" · HTTP/3 {'开' if caddy.get('h3_listener') else '关'}",
+        f"备份 {backup.get('count', 0)} 份 · 最近 {backup_age_text} · {backup_state}",
     ]
     for service in status.get("services", []):
         ms = service.get("latency_ms")

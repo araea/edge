@@ -31,13 +31,23 @@ die() { echo "edge install: $*" >&2; exit 1; }
 python3 - "$self" <<'PY'
 import base64
 import hashlib
+import json
 import re
 import sys
 from pathlib import Path
 
 root = Path(sys.argv[1])
-html = (root / "hub/index.html").read_text(encoding="utf-8")
+hub = root / "hub"
+html = (hub / "index.html").read_text(encoding="utf-8")
 route = (root / "routes/10-hub.caddy").read_text(encoding="utf-8")
+manifest_text = (hub / "manifest.webmanifest").read_text(encoding="utf-8")
+
+ICONS = [
+    "icon.svg", "favicon-32.png", "apple-touch-icon.png", "mask-icon.svg",
+    "icon-180.png", "icon-192.png", "icon-512.png",
+    "icon-192-maskable.png", "icon-512-maskable.png", "icon-monochrome.png",
+]
+
 scripts = [body for body in re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", html, re.S) if body.strip()]
 if not scripts:
     raise SystemExit("hub: index.html has no inline boot script")
@@ -45,9 +55,38 @@ for body in scripts:
     digest = base64.b64encode(hashlib.sha256(body.encode("utf-8")).digest()).decode("ascii")
     if f"sha256-{digest}" not in route:
         raise SystemExit(f"hub: CSP hash drift; add sha256-{digest} to routes/10-hub.caddy")
-if "__CSS_HASH__" not in html or "__JS_HASH__" not in html:
-    raise SystemExit("hub: missing __CSS_HASH__/__JS_HASH__ placeholders")
-print("hub: CSP hash and asset placeholders verified")
+
+for placeholder in ("__CSS_HASH__", "__JS_HASH__", "__ICON_HASH__", "__MANIFEST_HASH__"):
+    if placeholder not in html:
+        raise SystemExit(f"hub: missing {placeholder} placeholder")
+if "__ICON_HASH__" not in manifest_text:
+    raise SystemExit("hub: manifest is missing the __ICON_HASH__ placeholder")
+
+for name in ICONS:
+    path = hub / name
+    if not path.is_file() or path.stat().st_size == 0:
+        raise SystemExit(f"hub: missing icon asset {name}")
+    if name.endswith(".png") and path.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+        raise SystemExit(f"hub: {name} is not a PNG")
+
+try:
+    manifest = json.loads(manifest_text)
+except ValueError as exc:
+    raise SystemExit(f"hub: manifest is not valid JSON: {exc}")
+
+hub_path = next((line for line in route.splitlines() if line.strip().startswith("@hub path")), "")
+if not hub_path:
+    raise SystemExit("hub: routes/10-hub.caddy has no @hub path matcher")
+for name in ICONS:
+    if f"/{name}" not in hub_path:
+        raise SystemExit(f"hub: @hub path matcher is missing /{name}")
+for icon in manifest.get("icons", []):
+    path = str(icon.get("src", "")).split("?", 1)[0].lstrip("/")
+    if path not in ICONS:
+        raise SystemExit(f"hub: manifest references an unmanaged icon {path!r}")
+if len(manifest.get("icons", [])) < 2:
+    raise SystemExit("hub: manifest needs at least 192 and 512 icons")
+print("hub: CSP, manifest and content-hashed icon contract verified")
 PY
 
 # ---------------------------------------------------------------- env + token
@@ -176,15 +215,49 @@ done
 install -m 0644 "$stage/apps/.edge-managed" /etc/caddy/apps/.edge-managed
 
 cp -a "$self/hub/." /var/www/hub/
-css_hash=$(sha256sum "$self/hub/styles.css" | cut -c1-12)
-js_hash=$(sha256sum "$self/hub/app.js" | cut -c1-12)
-hub_index=/var/www/hub/.index.$$
-sed -e "s/__CSS_HASH__/$css_hash/g" -e "s/__JS_HASH__/$js_hash/g" "$self/hub/index.html" >"$hub_index"
-chmod 0644 "$hub_index"
-mv -f "$hub_index" /var/www/hub/index.html
-if grep -q '__CSS_HASH__\|__JS_HASH__' /var/www/hub/index.html; then
-	die "hub: asset hash injection failed"
-fi
+# All shell assets and icons are content-addressed. The manifest is generated
+# first because its hash is part of the HTML, and it references the icon hash.
+python3 - "$self" /var/www/hub <<'PY'
+import hashlib
+import json
+import os
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+hub = root / "hub"
+dst = Path(sys.argv[2])
+ICONS = [
+    "icon.svg", "favicon-32.png", "apple-touch-icon.png", "mask-icon.svg",
+    "icon-180.png", "icon-192.png", "icon-512.png",
+    "icon-192-maskable.png", "icon-512-maskable.png", "icon-monochrome.png",
+]
+def short(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+icon_hash = hashlib.sha256(b"".join((hub / name).read_bytes() for name in ICONS)).hexdigest()[:12]
+manifest = (hub / "manifest.webmanifest").read_text(encoding="utf-8").replace("__ICON_HASH__", icon_hash)
+json.loads(manifest)
+manifest_hash = hashlib.sha256(manifest.encode("utf-8")).hexdigest()[:12]
+html = (hub / "index.html").read_text(encoding="utf-8")
+replacements = {
+    "__CSS_HASH__": short(hub / "styles.css"),
+    "__JS_HASH__": short(hub / "app.js"),
+    "__ICON_HASH__": icon_hash,
+    "__MANIFEST_HASH__": manifest_hash,
+}
+for key, value in replacements.items():
+    html = html.replace(key, value)
+if any(key in html for key in replacements):
+    raise SystemExit("hub: asset hash injection failed")
+if "__ICON_HASH__" in manifest:
+    raise SystemExit("hub: manifest icon hash injection failed")
+for name, text in (("manifest.webmanifest", manifest), ("index.html", html)):
+    tmp = dst / f".{name}.tmp.$$"
+    tmp.write_text(text, encoding="utf-8")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, dst / name)
+print(f"hub: assets css={replacements['__CSS_HASH__']} js={replacements['__JS_HASH__']} icons={icon_hash} manifest={manifest_hash}")
+PY
 find /var/www/hub -type f -exec chmod 0644 {} +
 find /var/www/hub -type d -exec chmod 0755 {} +
 
@@ -242,6 +315,10 @@ if systemctl is-active --quiet yuantian.service; then
 fi
 code=$(curl -s -k --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' --resolve "$resolve_host:443:127.0.0.1" "https://$resolve_host/" 2>/dev/null || true)
 case "$code" in 200|502|503) ;; *) say "健康检查：/ 返回 $code"; ok=0 ;; esac
+for asset in /manifest.webmanifest /apple-touch-icon.png /favicon-32.png; do
+	code=$(curl -s -k --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' --resolve "$resolve_host:443:127.0.0.1" "https://$resolve_host$asset" 2>/dev/null || true)
+	case "$code" in 200) ;; *) say "健康检查：$asset 返回 $code"; ok=0 ;; esac
+done
 code=$(curl -s -k --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' --resolve "$resolve_host:8443:127.0.0.1" "https://$resolve_host:8443/" 2>/dev/null || true)
 case "$code" in 404|502|503) ;; *) say "健康检查：8443 返回 $code"; ok=0 ;; esac
 

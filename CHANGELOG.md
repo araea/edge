@@ -1,5 +1,53 @@
 # Changelog
 
+## 1.3.0 — 2026-12-11
+
+### Hub 1.3
+
+- **Icons are content-addressed and actually refresh.** The favicon, Apple
+  touch icon, manifest icons and mask icon now use a content-hashed query
+  generated at install time. The manifest carries an `id`, separate
+  `any`/`maskable`/`monochrome` icons, a 192/512 pair, two shortcuts and
+  `launch_handler`. The master art is a new M3E squircle mark shared by the
+  header and the installed app, with a full-bleed maskable safe zone and a
+  monochrome layer for Android themed icons.
+- **Status schema 3.** Adds collector duration/probe count, per-service
+  `state_since`/`state_age_s` (initialised from the systemd start time when
+  available), 24h latency buckets and `latency_24h_ms`, backup freshness
+  (`count`, `last_at`, `last_age_s`, `timer_active`), certificate issuer,
+  swap and inode figures. Existing fields are unchanged.
+- **More information per row, less repetition.** A single column header
+  replaces per-cell labels on desktop; rows are 78 px, use a 24-slot timeline
+  with a visible track, and add a restrained 24h latency sparkline. The status
+  column now answers “how long has it been like this” (`稳定 4 天`,
+  `持续 13 分钟`) instead of repeating the unit state; the unit state remains
+  in the tooltip and the accessible name.
+- **Overview.** A fifth `最近备份` stat surfaces backup freshness and timer
+  state; availability and latency notes identify the worst/slowest service;
+  the foot shows collector time and probe count. Alert severity now switches to
+  the danger role when a service is down or Caddy/TLS is unhealthy.
+- **Interaction and accessibility.** Search has a visible clear control and
+  keeps the `/` shortcut; filters are 44 px on coarse pointers; the theme
+  change uses a small circular View Transition from the button; the
+  service-list header is aria-hidden while every row keeps a complete
+  `aria-label`. Axe-core is clean at 1440, 768, 390 and 320 px.
+- **Mobile/layout.** The 5th stat spans the row as a horizontal strip, the
+  service list becomes a compact card at ≤1000 px, the version column drops
+  out when it would crowd, and the 320 px overview stays at two columns
+  instead of collapsing to a long single column. `scrollbar-gutter` is
+  disabled on small screens so the 320/390 px reflow uses the full width.
+- **Delivery.** The installer now verifies CSP, manifest JSON, every icon file,
+  PNG signatures and the `@hub` path coverage before staging, then injects
+  CSS/JS/icon/manifest hashes and checks the manifest/icons through Caddy after
+  install. Icon URLs are immutable; `manifest.webmanifest` is revalidated.
+- **Operational durability.** `/var/lib/edge` (uptime, stability, restart
+  state) is included in backups. `system_snapshot` tolerates platforms without
+  `os.getloadavg` and statvfs implementations that report negative inode
+  counts. The backup warning distinguishes “timer off” from “timer unknown”,
+  and warns when the newest archive is older than 48 hours.
+- **Docs**: refreshed screenshots and notes for icon cache refresh on Android
+  and iOS.
+
 ## 1.2.1 — 2026-12-11
 
 - Keep the hub search field at 16 px on every touch-sized viewport (up to

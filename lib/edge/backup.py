@@ -18,6 +18,7 @@ from .common import BACKUP_DIR, VERSION, log
 # excluded: they are large and can be regenerated.
 STATIC_PATHS = [
     "/var/lib/chx-cockpit",
+    "/var/lib/edge",
     "/etc/caddy/Caddyfile",
     "/etc/caddy/edge.env",
     "/etc/caddy/routes",

@@ -3,7 +3,7 @@
 redir /hub / 308
 redir /hub/* / 308
 
-@hub path / /index.html /styles.css /app.js /manifest.webmanifest /icon.svg /icon-180.png /icon-192.png /icon-512.png /status.json
+@hub path / /index.html /styles.css /app.js /manifest.webmanifest /status.json /icon.svg /favicon-32.png /apple-touch-icon.png /mask-icon.svg /icon-180.png /icon-192.png /icon-512.png /icon-192-maskable.png /icon-512-maskable.png /icon-monochrome.png
 
 handle @hub {
 	root * /var/www/hub
@@ -14,7 +14,7 @@ handle @hub {
 		?X-Robots-Tag "noindex, nofollow"
 		# The boot script is inline so the saved theme applies before first paint.
 		# deploy/install.sh verifies this hash against hub/index.html before install.
-		?Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-vrNrbq1Pj2NVy1UH/bBWnQO3aFsotx0e5dSDfmlfhZw='; script-src-attr 'none'; connect-src 'self'; manifest-src 'self'; font-src 'self'; media-src 'none'; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		?Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-a/rBLZxuvm9+A6QYlzJcEeiIMJWJHZeWyImtp1k1mQI='; script-src-attr 'none'; connect-src 'self'; manifest-src 'self'; font-src 'self'; media-src 'none'; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	}
 
 	# index.html is revalidated every visit; the versioned shell is immutable.
@@ -22,8 +22,9 @@ handle @hub {
 	@shell path /styles.css /app.js
 	header @shell Cache-Control "public, max-age=31536000, immutable"
 
-	@icons path /icon.svg /icon-180.png /icon-192.png /icon-512.png
-	header @icons Cache-Control "public, max-age=604800"
+	# Icon URLs are content-hashed by deploy/install.sh, so they can be immutable.
+	@icons path /icon.svg /favicon-32.png /apple-touch-icon.png /mask-icon.svg /icon-180.png /icon-192.png /icon-512.png /icon-192-maskable.png /icon-512-maskable.png /icon-monochrome.png
+	header @icons Cache-Control "public, max-age=31536000, immutable"
 
 	# Caddy does not know .webmanifest by default; nosniff makes that fatal.
 	@manifest path /manifest.webmanifest

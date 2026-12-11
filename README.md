@@ -73,7 +73,7 @@ bottleneck. This work targets the operational ceiling, not micro-benchmarks.
 Caddyfile                 global options + main vhost + imports
 routes/                   public path routes, imported in lexical order
 apps/                     extra site blocks: 8443 relay, loopback update mirror
-hub/                      static service directory (M3 Expressive, no app process)
+hub/                      static service directory, icons + manifest (no app process)
 lib/edge/                 stdlib-only status/backup/CLI code
 services/builtin.json     built-in service registry
 systemd/                  edge-status + edge-backup timers
@@ -93,7 +93,7 @@ Runtime paths:
 | `/etc/edge/services.json` | built-in service registry |
 | `/etc/edge/services.d/*.json` | `edge add` registry entries |
 | `/var/www/hub/` | static hub + `status.json` |
-| `/var/lib/edge/` | uptime + restart state (0700) |
+| `/var/lib/edge/` | uptime, stability + restart state (0700) |
 | `/var/backups/edge/` | config snapshots and daily archives (0700) |
 
 ## Install / update
@@ -111,12 +111,13 @@ The uploader:
 1. `git archive`s only committed files to `/opt/edge/releases/<sha>`.
 2. Backs up the current Caddyfile/routes/apps/drop-in to
    `/var/backups/edge/config-<stamp>`.
-3. Verifies the hub's inline-script CSP hash and asset placeholders, then
-   validates the staged Caddyfile before touching production.
-4. Installs the hub with content-hash query strings, the CLI, timers and Caddy
-   drop-in; reloads Caddy.
-5. Checks `/`, `/chx/`, `/yuantian/livez` and the 8443 site; rolls Caddy back on
-   failure.
+3. Verifies the hub's inline-script CSP hash, manifest JSON, every icon file,
+   PNG signatures and the `@hub` path coverage, then validates the staged
+   Caddyfile before touching production.
+4. Installs the hub with content-hash query strings (CSS, JS, icons, manifest),
+   the CLI, timers and Caddy drop-in; reloads Caddy.
+5. Checks `/`, the manifest, the two icon entry points, `/chx/`,
+   `/yuantian/livez` and the 8443 site; rolls Caddy back on failure.
 
 The old `Caddyfile.bak-*` files are not used. Keep or archive them after the
 first successful install.
@@ -184,39 +185,90 @@ latency, availability, aggregate host resources (no hostname or kernel build),
 certificate days and tunnel state. Set `EDGE_HOST_LABEL` if you want a different
 label in the JSON. Detailed relay diagnostics stay on 8443 `/status?k=...`.
 
-Schema 2 adds `summary.availability_24h` (weighted by probes) and
-`summary.avg_latency_ms`, alongside the existing per-service `uptime_buckets`,
-`unit_active` and tunnel fields.
+Schema 3 is additive over schema 2. It adds:
+
+- `collector.duration_ms` / `collector.probes` — how long the 30-second sweep
+  actually took, so a slow probe is visible rather than silent;
+- `services[].state_since` / `state_age_s` — when the current state began,
+  seeded from systemd's start time for unit-backed services;
+- `services[].latency_buckets` / `latency_24h_ms` — hourly latency history in
+  the same ring as availability (old two-field buckets are upgraded in place);
+- `backup.count` / `last_at` / `last_age_s` / `timer_active` — backup freshness
+  without exposing archive names;
+- `caddy.cert_issuer`, `system.swap_pct`, `system.disk_inode_pct` and
+  `services[].unit_started_at`.
+
+The previous fields (`summary.availability_24h`, `summary.avg_latency_ms`,
+`uptime_buckets`, `unit_active`, tunnel state) are unchanged. Stability and
+latency history live in `/var/lib/edge/` (0600) and are included in backups.
 
 ## Hub design
 
 The hub is intentionally a static shell: no framework, no web font, no extra
 process, and no new dependency. It uses a small Material 3 Expressive token set
 (tonal surfaces, shape scale, emphasized motion), Apple HIG-sized controls
-(44 px icon buttons and service rows), and WCAG 2.2 AA contrast/focus/reflow
-rules. `axe-core` runs clean at desktop and mobile widths.
+(44 px icon buttons, 44 px touch filters and 78 px service rows), and WCAG 2.2
+AA contrast/focus/reflow rules. `axe-core` runs clean at 1440, 768, 390 and
+320 px.
 
-- **Density without noise**: a four-cell overview, a single 84 px service list,
-  and three compact infrastructure panels. The warning banner is above the
-  service list. The 24h availability strip is a colour-coded 24-slot timeline;
-  the percentage is always present as text.
+- **Density without noise**: a five-cell overview, one table-like service list
+  with a shared column header, and three compact infrastructure panels. The
+  warning banner sits directly above the service list. The 24h strip is a
+  24-slot timeline with a visible track; the percentage is always text.
+- **Information that answers the next question**: the status column shows how
+  long the current state has lasted (`稳定 4 天`, `持续 13 分钟`), the latency
+  cell adds a restrained 24h sparkline, and the overview's availability and
+  latency notes name the worst/slowest service. Backup freshness, collector
+  duration, certificate issuer, swap and inode use are visible without a
+  separate diagnostics page.
 - **Keyboard**: `/` focuses search, `r` refreshes, `Esc` clears. Filter chips
   are real toggle buttons with live counts. Service rows are one link each;
-  private and API-only services are labelled rather than silently disabled.
+  private and API-only services are labelled rather than silently disabled. A
+  visible clear button appears in the search field while typing.
 - **Resilience**: the last successful `status.json` is cached in
   `localStorage` and painted before the network returns; stale, failed and
   offline states are distinct. Skeleton rows reserve the list geometry so the
-  first load does not jump.
+  first load does not jump. New schema fields are optional, so an old cached
+  payload still renders.
 - **First paint**: the saved theme is applied by a tiny inline script in
   `<head>` before CSS (`script-src` hash, verified by the installer); the rest
-  of `app.js` is deferred. No layout-shifting font or image is loaded.
+  of `app.js` is deferred. No layout-shifting font or image is loaded. The
+  theme toggle uses a small circular View Transition from the button.
 - **Caching**: `index.html` is revalidated, `styles.css`/`app.js` are served
-  immutable under a content-hash `?v=` (injected at install), and
-  `status.json` is `no-cache` with ETag revalidation. `code`/`pre`/numbers use
-  tabular figures; there are no webfont downloads.
+  immutable under a content-hash `?v=`, and icon/manifest URLs are also
+  content-hashed at install. `status.json` is `no-cache` with ETag
+  revalidation. `code`/`pre`/numbers use tabular figures; there are no webfont
+  downloads.
+- **Accessibility**: the visible column header is `aria-hidden` because each
+  row already carries a complete `aria-label`; focus is visible on every
+  control; reduced-motion, reduced-transparency, increased-contrast,
+  forced-colors and print styles are handled.
 - **Server fit**: still served by the same Caddy process and the same 30-second
   `edge-status.timer`; the cache/CSP changes reduce bytes and handshakes without
   adding a daemon or a build step on the server.
+
+## Icons and PWA
+
+The site is installable as a standalone PWA. The shell ships:
+
+- a 32 px PNG favicon plus an SVG favicon;
+- a 180 px opaque `apple-touch-icon`;
+- 192/512 `any` icons, 192/512 full-bleed `maskable` icons with a safe zone,
+  and a 512 monochrome layer for Android 13 themed icons;
+- a Safari `mask-icon` and a manifest with `id`, scope, two shortcuts and
+  `launch_handler: navigate-existing`.
+
+The installer computes one hash over the icon set and one over the generated
+manifest, then injects them into `index.html` and the manifest. Old icon
+content can never be pinned to a new release: the URL changes whenever the art
+changes. The manifest itself is revalidated daily; the icon files are immutable.
+
+**After an icon change:** Android/Chrome usually updates the WebAPK in the
+background on a later launch. If it does not, uninstall and reinstall the app
+from the browser menu. iOS keeps an existing Home Screen icon indefinitely;
+remove the icon and add the page again to pick up the new `apple-touch-icon`.
+A browser tab favicon refreshes on the next page load because the URL is
+content-hashed.
 
 ## Backups
 
@@ -234,6 +286,7 @@ Daily at 03:40 (±20 min, persistent). The archive contains:
   copy of a live WAL);
 - `/etc/caddy` config and `edge.env`, `/etc/edge`, app unit files;
 - yuantian/wmsout secrets and SSH relay config;
+- `/var/lib/edge` (uptime, stability, restart state);
 - WMS relay status snapshots and the tunnel guard.
 
 PDF caches and release artifacts are excluded. Archives are `0600` under
@@ -292,6 +345,10 @@ edge logs -n 80
   does this and restores the previous config on failure.
 - **Hub shows stale**: check `systemctl status edge-status.timer` and
   `/var/www/hub/status.json`; the page flags a status file older than 90 s.
+- **Old icon on the phone**: the tab favicon should refresh on reload. For an
+  installed app, Android may need a reinstall if the launcher kept the old
+  WebAPK; iOS requires removing and re-adding the Home Screen icon. Verify the
+  served manifest at `/manifest.webmanifest` contains the new content hash.
 - **8443 returns 404**: expected without a token/cookie. Check
   `/status?k=$WMSLINK_TOKEN`; if that also 404s, verify `WMSLINK_TOKEN` in
   `/etc/caddy/edge.env` matches the URL and that yuantian/wmsout still use it.

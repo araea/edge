@@ -6,7 +6,8 @@
   const STALE_AFTER_S = 90;
   const STATUS_URL = "./status.json";
   const THEME_KEY = "edge-theme";
-  const CACHE_KEY = "edge-status-v2";
+  const CACHE_KEY = "edge-status-v3";
+  const THEME_COLORS = { light: "#f2f6f3", dark: "#0a0f10" };
   const ICONS = new Set(["hub", "chx", "yuantian", "relay", "outbox", "globe"]);
 
   const STATUS = {
@@ -91,8 +92,8 @@
 
   function applyTheme(theme, { persist = false } = {}) {
     document.documentElement.dataset.theme = theme;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === "light" ? "#f2f6f3" : "#0a0f10";
+    const color = THEME_COLORS[theme] || THEME_COLORS.dark;
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = color;
     if (persist) safeWrite(THEME_KEY, theme);
 
     const button = $("theme");
@@ -104,10 +105,16 @@
     button.title = label;
   }
 
-  function toggleTheme() {
+  function toggleTheme(event) {
     const next = currentTheme() === "light" ? "dark" : "light";
     const update = () => applyTheme(next, { persist: true });
     if (document.startViewTransition && !reducedMotion.matches) {
+      const root = document.documentElement;
+      const rect = event?.currentTarget?.getBoundingClientRect?.();
+      const x = rect ? rect.left + rect.width / 2 : (event?.clientX ?? window.innerWidth - 44);
+      const y = rect ? rect.top + rect.height / 2 : (event?.clientY ?? 44);
+      root.style.setProperty("--vt-x", `${Math.round(x)}px`);
+      root.style.setProperty("--vt-y", `${Math.round(y)}px`);
       document.startViewTransition(update);
     } else {
       update();
@@ -217,6 +224,62 @@
     if (value < 3600) return `${Math.round(value / 60)} 分钟`;
     if (value < 86400) return `${(value / 3600).toFixed(1)} 小时`;
     return `${(value / 86400).toFixed(1)} 天`;
+  }
+
+  function compactDuration(seconds) {
+    const value = num(seconds);
+    if (value === null || value < 0) return "—";
+    if (value < 60) return "刚刚";
+    if (value < 3600) return `${Math.max(1, Math.round(value / 60))} 分钟`;
+    if (value < 86400) return `${Math.floor(value / 3600)} 小时`;
+    const days = Math.floor(value / 86400);
+    return days < 100 ? `${days} 天` : `${Math.floor(days / 30)} 个月`;
+  }
+
+  function shortName(service) {
+    const name = String(service?.name || service?.id || "").trim();
+    return name.split("·")[0].trim() || name || "—";
+  }
+
+  function extremeService(services, key, mode = "max") {
+    let best = null;
+    for (const service of services) {
+      const value = num(service?.[key]);
+      if (value === null) continue;
+      if (!best || (mode === "max" ? value > best.value : value < best.value)) best = { service, value };
+    }
+    return best;
+  }
+
+  function sparkPath(buckets) {
+    if (!Array.isArray(buckets) || buckets.length < 2) return null;
+    const values = buckets.map((value) => num(value));
+    const points = values.map((value, index) => ({ value, index })).filter((point) => point.value !== null);
+    if (points.length < 2) return null;
+    const min = Math.min(...points.map((point) => point.value));
+    const max = Math.max(...points.map((point) => point.value));
+    const flat = max === min;
+    const range = max - min || 1;
+    return points
+      .map((point, index) => {
+        const x = 1 + (point.index / Math.max(1, values.length - 1)) * 62;
+        const y = flat ? 8 : 14 - ((point.value - min) / range) * 12;
+        return `${index === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(" ");
+  }
+
+  function renderSpark(svg, buckets) {
+    if (!svg) return;
+    const path = svg.querySelector("path");
+    const d = sparkPath(buckets);
+    if (!d) {
+      svg.hidden = true;
+      path?.removeAttribute("d");
+      return;
+    }
+    svg.hidden = false;
+    path?.setAttribute("d", d);
   }
 
   function bytes(value) {
@@ -385,15 +448,24 @@
           .filter((value) => value !== null);
         return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
       })();
-    const availabilityCount = services.filter((item) => num(item.uptime_24h) !== null).length;
+    const worstAvailability = extremeService(services, "uptime_24h", "min");
     setText("stat-availability", pctText(availability));
-    setText("stat-availability-note", availabilityCount ? `${availabilityCount} 项有数据` : "等待采集");
+    setText(
+      "stat-availability-note",
+      worstAvailability
+        ? `最低 ${shortName(worstAvailability.service)} ${pctText(worstAvailability.value)}`
+        : "等待采集",
+    );
     setTone($("stat-availability-item"), availability !== null && availability < 95 ? "danger" : availability !== null && availability < 99 ? "warning" : "neutral");
 
     const latencies = services.map((item) => num(item.latency_ms)).filter((value) => value !== null);
     const averageLatency = latencies.length ? latencies.reduce((a, b) => a + b, 0) / latencies.length : null;
+    const slowest = extremeService(services, "latency_ms", "max");
     setText("stat-latency", latencyText(averageLatency));
-    setText("stat-latency-note", latencies.length ? `${latencies.length} 项探测` : "等待探测");
+    setText(
+      "stat-latency-note",
+      slowest ? `最慢 ${shortName(slowest.service)} ${latencyText(slowest.value)}` : "等待探测",
+    );
     setTone($("stat-latency-item"), averageLatency !== null && averageLatency > 500 ? "danger" : averageLatency !== null && averageLatency > 100 ? "warning" : "neutral");
 
     const tunnel = data.tunnel || {};
@@ -408,17 +480,54 @@
     setText("stat-cert-note", caddy.cert_not_after ? `至 ${formatCertDate(caddy.cert_not_after)}` : "TLS 探测失败");
     setTone($("stat-cert-item"), certDays === null ? "neutral" : certDays < 2 ? "danger" : certDays < 4 ? "warning" : "success");
 
+    const backup = data.backup && typeof data.backup === "object" ? data.backup : null;
+    const backupAge = num(backup?.last_age_s);
+    const backupCount = num(backup?.count) || 0;
+    const backupTimer = backup?.timer_active ?? null;
+    if (!backup) {
+      setText("stat-backup", "—");
+      setText("stat-backup-note", "等待采集");
+      setTone($("stat-backup-item"), "neutral");
+    } else {
+      setText("stat-backup", backupAge === null ? "—" : `${shortAge(backupAge)}前`);
+      const noteParts = [backupCount ? `${backupCount} 份` : "尚未创建"];
+      noteParts.push(backupTimer === true ? "定时器正常" : backupTimer === false ? "定时器停用" : "定时器未知");
+      setText("stat-backup-note", noteParts.join(" · "));
+      const backupTone =
+        backupTimer === false || (backupAge !== null && backupAge > 72 * 3600)
+          ? "danger"
+          : backupTimer === null || backupAge === null || (backupAge !== null && backupAge > 36 * 3600)
+            ? "warning"
+            : "success";
+      setTone($("stat-backup-item"), backupTone);
+      const item = $("stat-backup-item");
+      if (item) {
+        item.title = backup.last_at
+          ? `最近备份 ${fmtDateTime.format(new Date(backup.last_at * 1000))}`
+          : "尚无备份归档";
+      }
+    }
+
     setText("last-updated", latestFetchedAt ? `更新 ${fmtClock.format(new Date(latestFetchedAt))}` : "尚未更新");
     setText("generated", caddy ? `采集 ${formatGenerated(data.generated_at)}` : "—");
+    const collector = data.collector && typeof data.collector === "object" ? data.collector : null;
+    const durationMs = num(collector?.duration_ms);
+    setText(
+      "collector-meta",
+      durationMs === null
+        ? "—"
+        : `${num(collector?.probes) || services.length} 项 · ${Math.round(durationMs)} ms`,
+    );
   }
 
   /* ------------------------------ alerts ------------------------------ */
 
-  function renderAlerts(value) {
+  function renderAlerts(value, tone = "warning") {
     const warnings = Array.isArray(value) ? value.filter((item) => typeof item === "string" && item.trim()) : [];
     const box = $("alerts");
     const list = $("warning-list");
     if (!box || !list) return;
+    box.dataset.tone = tone;
     setText("warning-count", String(warnings.length));
     const fragment = document.createDocumentFragment();
     warnings.forEach((item) => {
@@ -459,14 +568,26 @@
     return { row, link };
   }
 
-  function unitState(service) {
-    if (service.id === "hub") return { text: "静态页面", tone: "neutral" };
-    if (!service.unit) {
-      return service.kind === "relay" ? { text: "外部链路", tone: "neutral" } : { text: "", tone: "neutral" };
+  function stateNote(service) {
+    if (service.unit_active === false) return { text: "unit 未运行", tone: "danger" };
+    const status = service.status || "unknown";
+    const age = num(service.state_age_s);
+    if (age !== null) {
+      if (status === "up") return { text: age < 60 ? "刚刚恢复" : `稳定 ${compactDuration(age)}`, tone: "neutral" };
+      if (status === "degraded") return { text: age < 60 ? "刚刚降级" : `持续 ${compactDuration(age)}`, tone: "warning" };
+      if (status === "down") return { text: age < 60 ? "刚刚离线" : `持续 ${compactDuration(age)}`, tone: "danger" };
+      return { text: age < 60 ? "刚刚变化" : `持续 ${compactDuration(age)}`, tone: "neutral" };
     }
-    if (service.unit_active === true) return { text: "systemd 运行中", tone: "success" };
-    if (service.unit_active === false) return { text: "systemd 未运行", tone: "danger" };
-    return { text: "systemd 未知", tone: "warning" };
+    if (service.id === "hub") return { text: "静态页面", tone: "neutral" };
+    if (service.unit_active === true) return { text: "unit 运行中", tone: "success" };
+    if (service.kind === "relay") return { text: "外部链路", tone: "neutral" };
+    return { text: "", tone: "neutral" };
+  }
+
+  function unitTitle(service) {
+    if (!service.unit) return service.kind === "relay" ? "外部隧道链路" : "";
+    const active = service.unit_active === true ? "运行中" : service.unit_active === false ? "未运行" : "状态未知";
+    return `${service.unit} · ${active}`;
   }
 
   function serviceAction(service) {
@@ -507,7 +628,7 @@
     const version = versionText(service.version);
     const latency = latencyText(service.latency_ms);
     const uptime = pctText(service.uptime_24h);
-    const unit = unitState(service);
+    const note = stateNote(service);
 
     const nameNode = link.querySelector(".service-name");
     nameNode.textContent = name;
@@ -527,12 +648,14 @@
     const pill = link.querySelector(".status-pill");
     pill.querySelector("span").textContent = info.label;
     const unitNode = link.querySelector(".service-unit");
-    unitNode.textContent = unit.text;
-    unitNode.hidden = !unit.text;
-    setTone(unitNode, unit.tone);
+    unitNode.textContent = note.text;
+    unitNode.hidden = !note.text;
+    unitNode.title = unitTitle(service);
+    setTone(unitNode, note.tone);
 
     link.querySelector(".service-latency b").textContent = latency;
     link.querySelector(".service-uptime b").textContent = uptime;
+    renderSpark(link.querySelector(".spark"), service.latency_buckets);
     const versionNode = link.querySelector(".service-version b");
     versionNode.textContent = version;
     versionNode.title = fullVersion(service.version);
@@ -548,11 +671,13 @@
     link.classList.toggle("is-static", !service.url);
 
     const labelParts = [name, info.label];
+    if (desc) labelParts.push(desc);
+    if (path) labelParts.push(`路径 ${path}`);
     if (service.detail && (state === "degraded" || state === "down")) labelParts.push(service.detail);
+    if (note.text) labelParts.push(note.text);
     if (latency !== "—") labelParts.push(`延迟 ${latency}`);
     if (uptime !== "—") labelParts.push(`24 小时可用率 ${uptime}`);
     if (version !== "—") labelParts.push(`版本 ${version}`);
-    if (unit.text) labelParts.push(unit.text);
     labelParts.push(action === "打开" ? "打开链接" : action);
     link.setAttribute("aria-label", labelParts.join("，"));
 
@@ -664,6 +789,7 @@
   }
 
   function applyFilters() {
+    updateSearchClear();
     const services = Array.from(serviceData.values());
     const counts = {
       all: services.length,
@@ -756,9 +882,14 @@
     setText("system-disk-value", diskPct === null ? "—" : `${Math.round(diskPct)}%`);
     setText("system-disk-note", `${bytes(system.disk_free)} 可用`);
     setGauge($("gauge-disk"), diskPct, toneForPct(diskPct, 80, 90), `磁盘使用率 ${diskPct === null ? "未知" : diskPct.toFixed(1) + "%"}`);
+    const swapPct = num(system.swap_pct);
+    const inodePct = num(system.disk_inode_pct);
+    const systemExtras = [];
+    if (swapPct !== null) systemExtras.push(`Swap ${Math.round(swapPct)}%`);
+    if (inodePct !== null) systemExtras.push(`inode ${Math.round(inodePct)}%`);
     setText(
       "system-foot",
-      `L5 ${num(system.load5)?.toFixed(2) ?? "—"} · L15 ${num(system.load15)?.toFixed(2) ?? "—"} · 已运行 ${duration(system.uptime_s)}`,
+      `L5 ${num(system.load5)?.toFixed(2) ?? "—"} · L15 ${num(system.load15)?.toFixed(2) ?? "—"} · ${systemExtras.join(" · ")}${systemExtras.length ? " · " : ""}已运行 ${duration(system.uptime_s)}`,
     );
 
     const tunnelState = tunnel.state || "unknown";
@@ -789,10 +920,15 @@
     setText("security-cert-note", caddy.cert_not_after ? `至 ${formatCertDate(caddy.cert_not_after)}` : "证书信息不可用");
     setGauge($("gauge-cert"), certDays === null ? 0 : certDays >= 7 ? 100 : (certDays / 7) * 100, certTone, `证书剩余 ${certDays === null ? "未知" : certDays.toFixed(1) + " 天"}`);
     setText("security-tls", caddy.tls || "—");
+    const tlsNode = $("security-tls");
+    if (tlsNode) tlsNode.title = caddy.cipher || "";
     const h3 = caddy.h3_listener ? (caddy.alt_svc ? "已启用" : "监听中") : "未启用";
     setText("security-h3", h3);
     setMetricTone($("security-h3"), caddy.h3_listener ? "success" : "warning");
     setText("security-caddy", caddy.version || "—");
+    setText("security-issuer", caddy.cert_issuer || "—");
+    const issuerNode = $("security-issuer");
+    if (issuerNode) issuerNode.title = caddy.cert_issuer || "";
     setText(
       "security-foot",
       caddy.cert_not_after
@@ -822,8 +958,11 @@
     latest = data;
     if (!cached) latestFetchedAt = Date.now();
     const services = Array.isArray(data.services) ? data.services : [];
+    const counts = data.summary || {};
+    const caddyState = data.caddy?.status;
+    const alertTone = (num(counts.down) || 0) > 0 || (caddyState && caddyState !== "up") ? "danger" : "warning";
     renderOverview(data, { cached });
-    renderAlerts(data.warnings);
+    renderAlerts(data.warnings, alertTone);
     renderServices(services);
     renderPanels(data);
 
@@ -842,6 +981,8 @@
       if (num(summary.degraded)) bits.push(`${summary.degraded} 降级`);
       if (num(summary.down)) bits.push(`${summary.down} 离线`);
       if (num(summary.unknown)) bits.push(`${summary.unknown} 未知`);
+      const warnings = Array.isArray(data.warnings) ? data.warnings : [];
+      if (warnings.length) bits.push(`${warnings.length} 项需注意`);
       if (bits.length) announce(`状态更新：${bits.join("，")}`);
     }
 
@@ -985,6 +1126,15 @@
     search.select();
   }
 
+  function updateSearchClear() {
+    const search = $("service-search");
+    const clear = $("search-clear");
+    const kbd = $("search-kbd");
+    const hasValue = Boolean(search?.value);
+    if (clear) clear.hidden = !hasValue;
+    if (kbd) kbd.hidden = hasValue;
+  }
+
   function clearFilters() {
     filter = "all";
     query = "";
@@ -1016,6 +1166,8 @@
       } else {
         search.blur();
       }
+    } else if (event.key === "Escape" && !editable && (query || filter !== "all")) {
+      clearFilters();
     }
   }
 
@@ -1040,6 +1192,11 @@
       search.addEventListener("input", onSearch);
       search.addEventListener("search", onSearch);
     }
+
+    $("search-clear")?.addEventListener("click", () => {
+      clearFilters();
+      focusSearch();
+    });
 
     document.querySelectorAll(".filter").forEach((button) => {
       button.addEventListener("click", () => {
@@ -1071,6 +1228,7 @@
     else themeMedia.addListener(onSchemeChange);
 
     clearLegacyChxShell();
+    updateSearchClear();
     const cached = readCache();
     if (cached) {
       latest = cached.data;

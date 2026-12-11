@@ -4,17 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0a0f10">
+  <meta name="theme-color" content="#0a0f10" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f2f6f3" media="(prefers-color-scheme: light)">
   <meta name="description" content="Araea 服务台：个人云服务目录、链路与运行状态。">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="application-name" content="Araea 服务台">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Araea 服务台">
   <title>Araea · 服务台</title>
-  <link rel="icon" href="./icon.svg?v=__CSS_HASH__" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="./icon-180.png?v=__CSS_HASH__">
-  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./favicon-32.png?v=__ICON_HASH__" sizes="32x32" type="image/png">
+  <link rel="icon" href="./icon.svg?v=__ICON_HASH__" sizes="any" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=__ICON_HASH__" sizes="180x180">
+  <link rel="mask-icon" href="./mask-icon.svg?v=__ICON_HASH__" color="#46cdb9">
+  <link rel="manifest" href="./manifest.webmanifest?v=__MANIFEST_HASH__">
   <script>
     (() => {
       try {
@@ -23,8 +27,8 @@
           ? saved
           : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
         document.documentElement.dataset.theme = theme;
-        const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.content = theme === "light" ? "#f2f6f3" : "#0a0f10";
+        const color = theme === "light" ? "#f2f6f3" : "#0a0f10";
+        for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = color;
       } catch {
         document.documentElement.dataset.theme = "dark";
       }
@@ -39,19 +43,20 @@
   <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="mark-gradient" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#b8fff2"/>
-        <stop offset="1" stop-color="#46cdb9"/>
+        <stop offset="0" stop-color="#8df4e3"/>
+        <stop offset="1" stop-color="#39c4b0"/>
       </linearGradient>
     </defs>
     <symbol id="i-mark" viewBox="0 0 32 32">
-      <path d="M7 25 16 5l9 20" fill="none" stroke="url(#mark-gradient)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M11.5 18.5h9" fill="none" stroke="url(#mark-gradient)" stroke-width="2.6" stroke-linecap="round"/>
-      <circle cx="16" cy="25" r="1.8" fill="#b8fff2"/>
+      <path d="M7.4 25.4 16 6.6l8.6 18.8" fill="none" stroke="url(#mark-gradient)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M11.2 18.7h9.6" fill="none" stroke="url(#mark-gradient)" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="16" cy="25.4" r="1.6" fill="#eafffb"/>
     </symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.7v2.1M12 19.2v2.1M2.7 12h2.1M19.2 12h2.1M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M18.6 5.4l-1.5 1.5M6.9 17.1l-1.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5 8.6 8.6 0 1 0 20.5 14.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.5 15.5 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-hub" viewBox="0 0 24 24"><path d="M4 5.5h6v6H4zM14 5.5h6v6h-6zM4 15.5h6v3H4zM14 15.5h6v3h-6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 8.5h4M10 17h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
@@ -124,10 +129,15 @@
           <dt>证书</dt>
           <dd><span id="stat-cert">—</span><small class="stat-note" id="stat-cert-note">等待探测</small></dd>
         </div>
+        <div class="stat" id="stat-backup-item">
+          <dt>最近备份</dt>
+          <dd><span id="stat-backup">—</span><small class="stat-note" id="stat-backup-note">等待采集</small></dd>
+        </div>
       </dl>
       <div class="overview-foot">
         <span id="last-updated">尚未更新</span>
         <span id="generated">—</span>
+        <span class="collector-meta" id="collector-meta">—</span>
         <span class="cadence">每 30 秒采集</span>
       </div>
     </section>
@@ -136,7 +146,7 @@
       <p class="noscript">此页面需要 JavaScript 展示实时状态；可直接读取 <a href="./status.json">status.json</a>。</p>
     </noscript>
 
-    <section class="alerts reveal" id="alerts" hidden aria-labelledby="alerts-title">
+    <section class="alerts reveal" id="alerts" hidden data-tone="warning" aria-labelledby="alerts-title">
       <span class="alerts-icon" aria-hidden="true"><svg><use href="#i-alert"/></svg></span>
       <div class="alerts-body">
         <div class="alerts-head"><h2 id="alerts-title">需要注意</h2><span class="count" id="warning-count">0</span></div>
@@ -154,11 +164,12 @@
       </div>
 
       <div class="toolbar">
-        <div class="search">
+        <div class="search" role="search">
           <label class="sr-only" for="service-search">搜索服务</label>
           <svg aria-hidden="true"><use href="#i-search"/></svg>
           <input id="service-search" type="search" placeholder="搜索服务 / 路径 / 版本" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-keyshortcuts="/" aria-controls="service-list">
-          <kbd aria-hidden="true">/</kbd>
+          <button class="search-clear" id="search-clear" type="button" aria-label="清除搜索" title="清除搜索" hidden><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+          <kbd id="search-kbd" aria-hidden="true">/</kbd>
         </div>
         <div class="filters" role="group" aria-label="按状态筛选">
           <button class="filter" type="button" data-filter="all" aria-pressed="true">全部 <span>—</span></button>
@@ -166,6 +177,15 @@
           <button class="filter" type="button" data-filter="attention" aria-pressed="false">注意 <span>—</span></button>
           <button class="filter" type="button" data-filter="down" aria-pressed="false">离线 <span>—</span></button>
         </div>
+      </div>
+
+      <div class="service-list-head" aria-hidden="true">
+        <span class="head-service">服务</span>
+        <span class="head-status">状态</span>
+        <span class="head-latency">延迟</span>
+        <span class="head-uptime">24h 可用率</span>
+        <span class="head-version">版本</span>
+        <span class="head-action"></span>
       </div>
 
       <ul class="service-list" id="service-list">
@@ -252,6 +272,7 @@
             <div class="metric-row"><dt>TLS</dt><dd id="security-tls">—</dd></div>
             <div class="metric-row"><dt>HTTP/3</dt><dd id="security-h3">—</dd></div>
             <div class="metric-row"><dt>Caddy</dt><dd id="security-caddy">—</dd></div>
+            <div class="metric-row"><dt>签发</dt><dd id="security-issuer">—</dd></div>
           </dl>
           <p class="panel-foot" id="security-foot">—</p>
         </article>
@@ -278,11 +299,15 @@
           <span class="service-unit"></span>
         </span>
         <span class="service-metrics">
-          <span class="service-metric service-latency"><b>—</b><small>延迟</small></span>
+          <span class="service-metric service-latency">
+            <b>—</b>
+            <svg class="spark" viewBox="0 0 64 16" preserveAspectRatio="none" aria-hidden="true"><path d=""></path></svg>
+            <small>延迟</small>
+          </span>
           <span class="service-metric service-uptime"><b>—</b><small>24h</small></span>
-          <span class="service-metric service-version"><b>—</b><small>版本</small></span>
         </span>
         <span class="uptime-strip" aria-hidden="true"></span>
+        <span class="service-metric service-version"><b>—</b><small>版本</small></span>
         <span class="service-action"><span class="service-action-text">打开</span><svg aria-hidden="true"><use href="#i-chevron"/></svg></span>
       </a>
     </li>

@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from .common import (
+    BACKUP_DIR,
     CADDY_BIN,
     ENV_FILE,
     HUB_DIR,
@@ -132,6 +133,36 @@ def systemctl_active(unit: str | None) -> bool | None:
         return None
 
 
+def systemctl_state(unit: str | None) -> tuple[bool | None, int | None]:
+    """Return (active, start_epoch) in one systemctl call when possible."""
+    if not unit:
+        return None, None
+    try:
+        result = subprocess.run(
+            [SYSTEMCTL, "show", "-p", "ActiveState", "-p", "ActiveEnterTimestampMonotonic", unit],
+            timeout=4,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        fields: dict[str, str] = {}
+        for line in result.stdout.decode("utf-8", "replace").splitlines():
+            key, sep, value = line.partition("=")
+            if sep:
+                fields[key.strip()] = value.strip()
+        active = fields.get("ActiveState") == "active"
+        started_at = None
+        raw = fields.get("ActiveEnterTimestampMonotonic", "")
+        if active and raw.isdigit() and int(raw) > 0:
+            try:
+                uptime = float(Path("/proc/uptime").read_text().split()[0])
+                started_at = int(time.time() - max(0.0, uptime - int(raw) / 1_000_000))
+            except (OSError, ValueError):
+                started_at = None
+        return active, started_at
+    except (OSError, subprocess.SubprocessError):
+        return None, None
+
+
 def systemctl_restart(unit: str) -> tuple[bool, str]:
     try:
         result = subprocess.run(
@@ -216,19 +247,26 @@ def probe_tls(ip: str) -> dict[str, Any]:
 
     not_after = None
     cert_days = None
+    cert_issuer = None
     if der:
         try:
             result = subprocess.run(
-                ["openssl", "x509", "-inform", "DER", "-noout", "-enddate"],
+                ["openssl", "x509", "-inform", "DER", "-noout", "-enddate", "-issuer"],
                 input=der,
                 timeout=4,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
             )
             text = result.stdout.decode("ascii", "replace").strip()
-            if "=" in text:
-                not_after = text.split("=", 1)[1]
-                cert_days = round((ssl.cert_time_to_seconds(not_after) - time.time()) / 86400, 1)
+            for line in text.splitlines():
+                key, sep, value = line.partition("=")
+                if not sep:
+                    continue
+                if key.strip() == "notAfter":
+                    not_after = value.strip()
+                    cert_days = round((ssl.cert_time_to_seconds(not_after) - time.time()) / 86400, 1)
+                elif key.strip() == "issuer":
+                    cert_issuer = _issuer_label(value.strip())
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
 
@@ -241,8 +279,24 @@ def probe_tls(ip: str) -> dict[str, Any]:
         "alt_svc": headers.get("alt-svc"),
         "cert_not_after": not_after,
         "cert_days": cert_days,
+        "cert_issuer": cert_issuer,
         "error": None if code and 200 <= code < 400 else f"HTTP {code}",
     }
+
+
+def _issuer_label(raw: str | None) -> str | None:
+    """Turn OpenSSL's RDN string into the short label the hub shows."""
+    if not raw:
+        return None
+    org = re.search(r"(?:^|,)\s*O\s*=\s*([^,]+)", raw)
+    if org and "let's encrypt" in org.group(1).lower():
+        return "Let's Encrypt"
+    cn = re.search(r"(?:^|,)\s*CN\s*=\s*([^,]+)", raw)
+    if cn:
+        return cn.group(1).strip()
+    if org:
+        return org.group(1).strip()
+    return raw.split(",")[0].strip() or None
 
 
 def _detail_from(data: Any) -> str | None:
@@ -297,8 +351,12 @@ def probe_service(service: dict[str, Any]) -> dict[str, Any]:
         "version": None,
         "detail": None,
         "live": False,
-        "unit_active": systemctl_active(service.get("unit")),
+        "unit_active": None,
+        "unit_started_at": None,
     }
+    unit_active, unit_started_at = systemctl_state(service.get("unit"))
+    result["unit_active"] = unit_active
+    result["unit_started_at"] = unit_started_at
 
     if health == "self":
         result.update(status="up", code=200, latency_ms=0.0, version=VERSION, detail="静态目录", live=True)
@@ -384,20 +442,43 @@ def probe_service(service: dict[str, Any]) -> dict[str, Any]:
 
 
 def system_snapshot() -> dict[str, Any]:
-    mem_total = mem_available = 0
+    mem_total = mem_available = swap_total = swap_free = 0
     try:
         with open("/proc/meminfo", encoding="ascii") as handle:
             for line in handle:
-                if line.startswith("MemTotal:"):
-                    mem_total = int(line.split()[1]) * 1024
-                elif line.startswith("MemAvailable:"):
-                    mem_available = int(line.split()[1]) * 1024
+                key, _, rest = line.partition(":")
+                fields = rest.split()
+                if not fields:
+                    continue
+                try:
+                    value = int(fields[0]) * 1024
+                except ValueError:
+                    continue
+                if key == "MemTotal":
+                    mem_total = value
+                elif key == "MemAvailable":
+                    mem_available = value
+                elif key == "SwapTotal":
+                    swap_total = value
+                elif key == "SwapFree":
+                    swap_free = value
     except (OSError, ValueError):
         pass
     used = max(0, mem_total - mem_available)
+    swap_used = max(0, swap_total - swap_free)
     disk = shutil.disk_usage("/")
+    inode_total = inode_free = 0
     try:
-        load = os.getloadavg()
+        statvfs = os.statvfs("/")
+        inode_total = statvfs.f_files
+        inode_free = statvfs.f_ffree
+    except (OSError, ValueError):
+        pass
+    if inode_total <= 0 or inode_free < 0:
+        inode_total = inode_free = 0
+    inode_used = max(0, inode_total - inode_free)
+    try:
+        load = os.getloadavg() if hasattr(os, "getloadavg") else (0.0, 0.0, 0.0)
     except OSError:
         load = (0.0, 0.0, 0.0)
     try:
@@ -416,10 +497,16 @@ def system_snapshot() -> dict[str, Any]:
         "mem_total": mem_total,
         "mem_used": used,
         "mem_pct": round(100 * used / mem_total, 1) if mem_total else None,
+        "swap_total": swap_total,
+        "swap_used": swap_used,
+        "swap_pct": round(100 * swap_used / swap_total, 1) if swap_total else None,
         "disk_total": disk.total,
         "disk_used": disk.used,
         "disk_free": disk.free,
         "disk_pct": round(100 * disk.used / disk.total, 1) if disk.total else None,
+        "disk_inode_total": inode_total,
+        "disk_inode_used": inode_used,
+        "disk_inode_pct": round(100 * inode_used / inode_total, 1) if inode_total else None,
     }
 
 
@@ -468,30 +555,114 @@ def update_uptime(results: list[dict[str, Any]], now: float) -> tuple[int, int]:
 
     for service in results:
         sid = service["id"]
-        bucket = hours.setdefault(str(hour), {}).setdefault(sid, [0, 0])
+        bucket = hours.setdefault(str(hour), {}).setdefault(sid, [0, 0, 0.0, 0])
+        if not isinstance(bucket, list) or len(bucket) < 2:
+            bucket = [0, 0, 0.0, 0]
+            hours[str(hour)][sid] = bucket
+        elif len(bucket) < 4:
+            bucket.extend([0] * (4 - len(bucket)))
         bucket[1] += 1
         if service.get("status") in ("up", "degraded"):
             bucket[0] += 1
+        latency = service.get("latency_ms")
+        if isinstance(latency, (int, float)) and not isinstance(latency, bool):
+            bucket[2] += float(latency)
+            bucket[3] += 1
 
     aggregate_up = aggregate_total = 0
     for service in results:
         sid = service["id"]
         buckets: list[int | None] = []
+        latency_buckets: list[float | None] = []
         total_up = total = 0
+        latency_sum = 0.0
+        latency_count = 0
         for h in range(hour - (UPTIME_HOURS - 1), hour + 1):
-            item = hours.get(str(h), {}).get(sid)
-            if item and item[1]:
+            entry = hours.get(str(h), {})
+            item = entry.get(sid) if isinstance(entry, dict) else None
+            if isinstance(item, list) and len(item) >= 2 and item[1]:
                 buckets.append(round(100 * item[0] / item[1]))
                 total_up += item[0]
                 total += item[1]
             else:
                 buckets.append(None)
+            if isinstance(item, list) and len(item) >= 4 and item[3]:
+                latency_buckets.append(round(item[2] / item[3], 1))
+                latency_sum += float(item[2])
+                latency_count += int(item[3])
+            else:
+                latency_buckets.append(None)
         service["uptime_buckets"] = buckets
         service["uptime_24h"] = round(100 * total_up / total, 1) if total else None
+        service["latency_buckets"] = latency_buckets
+        service["latency_24h_ms"] = round(latency_sum / latency_count, 1) if latency_count else None
+        service["uptime_reference_at"] = int(now)
         aggregate_up += total_up
         aggregate_total += total
     write_json(state_path, state, mode=0o600)
     return aggregate_up, aggregate_total
+
+
+def update_stability(results: list[dict[str, Any]], now: float) -> None:
+    """Remember when each service last changed state.
+
+    The ring already answers "how available was it"; this answers "how long
+    has it been like this", which is the more useful next question for an
+    operator. State lives outside the public document and is pruned when a
+    service is removed.
+    """
+    state_path = STATE_DIR / "stability.json"
+    state = load_json(state_path, {"services": {}}) or {"services": {}}
+    services = state.setdefault("services", {})
+    changed = False
+    for service in results:
+        sid = service["id"]
+        status = str(service.get("status") or "unknown")
+        item = services.get(sid)
+        if not isinstance(item, dict) or item.get("status") != status:
+            started_at = service.get("unit_started_at")
+            since = int(started_at) if isinstance(started_at, (int, float)) and started_at <= now else int(now)
+            item = {"status": status, "since": since}
+            services[sid] = item
+            changed = True
+        since = int(item.get("since") or now)
+        service["state_since"] = since
+        service["state_age_s"] = max(0, int(now) - since)
+    live_ids = {str(service["id"]) for service in results}
+    for sid in list(services):
+        if sid not in live_ids:
+            del services[sid]
+            changed = True
+    if changed or not state_path.exists():
+        write_json(state_path, state, mode=0o600)
+
+
+def backup_snapshot() -> dict[str, Any]:
+    """Expose freshness, never archive names, to the public status file."""
+    timer_active = systemctl_active("edge-backup.timer")
+    archives: list[Path] = []
+    try:
+        archives = sorted(BACKUP_DIR.glob("edge-*.tar.zst"), key=lambda path: path.stat().st_mtime, reverse=True)
+    except OSError:
+        pass
+    last_at = None
+    last_size = None
+    last_age_s = None
+    if archives:
+        try:
+            stat = archives[0].stat()
+            last_at = int(stat.st_mtime)
+            last_size = stat.st_size
+            last_age_s = max(0, int(time.time() - stat.st_mtime))
+        except OSError:
+            pass
+    return {
+        "count": len(archives),
+        "last_at": last_at,
+        "last_age_s": last_age_s,
+        "last_size": last_size,
+        "timer_active": timer_active,
+    }
 
 
 def handle_restarts(results: list[dict[str, Any]], now: float) -> None:
@@ -524,12 +695,14 @@ def handle_restarts(results: list[dict[str, Any]], now: float) -> None:
 
 
 def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
+    started = time.perf_counter()
     now = time.time()
     services = load_services()
     with ThreadPoolExecutor(max_workers=min(8, max(1, len(services)))) as pool:
         results = list(pool.map(probe_service, services))
 
     uptime_up, uptime_total = update_uptime(results, now)
+    update_stability(results, now)
     if restart:
         handle_restarts(results, now)
 
@@ -551,11 +724,13 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
         "alt_svc": tls.get("alt_svc"),
         "cert_not_after": tls.get("cert_not_after"),
         "cert_days": tls.get("cert_days"),
+        "cert_issuer": tls.get("cert_issuer"),
         "probe_ms": tls.get("ms"),
         "error": tls.get("error"),
     }
     system = system_snapshot()
     tunnel = tunnel_snapshot()
+    backup = backup_snapshot()
     latencies = [item["latency_ms"] for item in results if isinstance(item.get("latency_ms"), (int, float))]
 
     counts = {"up": 0, "degraded": 0, "down": 0, "unknown": 0}
@@ -580,12 +755,23 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
         warnings.append(f"内存使用率 {system['mem_pct']}%")
     if tunnel.get("state") == "down":
         warnings.append("WMS 主备隧道都离线")
+    if backup.get("timer_active") is False:
+        warnings.append("备份定时器未启用")
+    elif backup.get("last_age_s") is None:
+        warnings.append("尚无备份归档")
+    elif backup["last_age_s"] > 48 * 3600:
+        warnings.append(f"最近备份已 {backup['last_age_s'] // 3600} 小时前")
 
     status = {
-        "schema": 2,
+        "schema": 3,
         "ok": caddy.get("status") == "up" and counts.get("down", 0) == 0,
         "generated_at": int(now),
         "generated_at_iso": now_iso(now),
+        "collector": {
+            "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+            "probes": len(results),
+            "schema": 3,
+        },
         "edge": {
             "version": VERSION,
             "public_ip": ip,
@@ -601,6 +787,7 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
             "availability_24h": round(100 * uptime_up / uptime_total, 1) if uptime_total else None,
             "avg_latency_ms": round(sum(latencies) / len(latencies), 1) if latencies else None,
         },
+        "backup": backup,
         "services": results,
         "caddy": caddy,
         "system": system,
