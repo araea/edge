@@ -32,5 +32,10 @@ First release of the consolidated edge.
   original Host. Auth is the only private mode; no misleading `--private`.
 - Managed route/app pruning (`.edge-managed`) keeps removed built-ins from
   lingering while preserving user routes added by `edge add`.
-- 8443 relay responses are zstd/gzip compressed; the warehouse uplink is the
-  scarce path. PDFs/already-encoded bodies are left alone.
+
+## 1.0.1 — 2026-12-11
+
+- **8443 relay compression**: zstd/gzip on the warehouse uplink; the uplink is
+  the scarce path. PDFs and already-encoded bodies are left alone. Verified
+  status JSON 672 B → 465 B gzip.
+- Docs: hub screenshot and final hardening notes.
