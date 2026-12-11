@@ -57,6 +57,7 @@
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5 8.6 8.6 0 1 0 20.5 14.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.5 15.5 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-hub" viewBox="0 0 24 24"><path d="M4 5.5h6v6H4zM14 5.5h6v6h-6zM4 15.5h6v3H4zM14 15.5h6v3h-6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 8.5h4M10 17h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
@@ -146,11 +147,11 @@
       <p class="noscript">此页面需要 JavaScript 展示实时状态；可直接读取 <a href="./status.json">status.json</a>。</p>
     </noscript>
 
-    <section class="alerts reveal" id="alerts" hidden data-tone="warning" aria-labelledby="alerts-title">
-      <span class="alerts-icon" aria-hidden="true"><svg><use href="#i-alert"/></svg></span>
+    <section class="alerts reveal" id="alerts" data-tone="neutral" aria-labelledby="alerts-title">
+      <span class="alerts-icon" aria-hidden="true"><svg><use href="#i-check"/></svg></span>
       <div class="alerts-body">
-        <div class="alerts-head"><h2 id="alerts-title">需要注意</h2><span class="count" id="warning-count">0</span></div>
-        <ul id="warning-list"></ul>
+        <div class="alerts-head"><h2 id="alerts-title">状态</h2><span class="count" id="warning-count" hidden>0</span></div>
+        <ul id="warning-list"><li>正在检查服务状态…</li></ul>
       </div>
     </section>
 

@@ -215,8 +215,10 @@ AA contrast/focus/reflow rules. `axe-core` runs clean at 1440, 768, 390 and
 
 - **Density without noise**: a five-cell overview, one table-like service list
   with a shared column header, and three compact infrastructure panels. The
-  warning banner sits directly above the service list. The 24h strip is a
-  24-slot timeline with a visible track; the percentage is always text.
+  health ribbon sits directly above the service list and reserves its band
+  while status is loading, then becomes a success, warning or danger line; it
+  does not push the list when data arrives. The 24h strip is a 24-slot timeline
+  with a visible track; the percentage is always text.
 - **Information that answers the next question**: the status column shows how
   long the current state has lasted (`稳定 4 天`, `持续 13 分钟`), the latency
   cell adds a restrained recent-probe sparkline (with 24h buckets in the
@@ -235,8 +237,10 @@ AA contrast/focus/reflow rules. `axe-core` runs clean at 1440, 768, 390 and
   payload still renders.
 - **First paint**: the saved theme is applied by a tiny inline script in
   `<head>` before CSS (`script-src` hash, verified by the installer); the rest
-  of `app.js` is deferred. No layout-shifting font or image is loaded. The
-  theme toggle uses a small circular View Transition from the button.
+  of `app.js` is deferred. No layout-shifting font or image is loaded; the
+  health band, overview foot and live chip keep their geometry when their text
+  changes, so the cold-load CLS is effectively zero. The theme toggle uses a
+  small circular View Transition from the button.
 - **Caching**: `index.html` is revalidated, `styles.css`/`app.js` are served
   immutable under a content-hash `?v=`, and icon/manifest URLs are also
   content-hashed at install. `status.json` is `no-cache` with ETag

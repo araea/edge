@@ -481,7 +481,9 @@ main {
 .live-chip {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
+  min-width: 88px;
   height: 30px;
   padding: 0 10px;
   border: 1px solid transparent;
@@ -942,6 +944,17 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
+.overview-foot > span {
+  flex: none;
+  white-space: nowrap;
+}
+
+#last-updated,
+#generated,
+.collector-meta {
+  min-width: 88px;
+}
+
 .collector-meta {
   color: var(--on-surface-faint);
 }
@@ -954,24 +967,20 @@ h1 {
 
 /* ---------------------------------- 06 alerts ------------------------------ */
 
+/* The slot is always present: it reserves the band while status.json is in
+   flight, then becomes a success, warning or danger ribbon in place. That
+   keeps the first data paint from moving the service list. */
 .alerts {
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  min-height: 60px;
   margin-top: 16px;
-  padding: 15px 18px;
-  border: 1px solid color-mix(in srgb, var(--warning) 32%, transparent);
+  padding: 14px 18px;
+  border: 1px solid var(--outline-variant);
   border-radius: var(--shape-lg);
-  color: var(--on-warning-container);
-  background:
-    linear-gradient(120deg, var(--warning-soft), transparent 72%),
-    var(--warning-container);
-}
-
-@supports not (background: color-mix(in srgb, red 20%, transparent)) {
-  .alerts {
-    border-color: var(--warning);
-  }
+  color: var(--on-surface-variant);
+  background: var(--surface-container);
 }
 
 .alerts-icon {
@@ -982,8 +991,8 @@ h1 {
   flex: none;
   margin-top: 1px;
   border-radius: var(--shape-sm);
-  color: var(--warning);
-  background: var(--warning-soft);
+  color: var(--on-surface-faint);
+  background: var(--surface-high);
 }
 
 .alerts-icon svg {
@@ -1024,12 +1033,6 @@ h1 {
   line-height: 1;
 }
 
-.alerts .count {
-  color: var(--on-warning-container);
-  background: var(--warning-soft);
-  border-color: transparent;
-}
-
 .alerts ul {
   margin-top: 3px;
   padding-left: 17px;
@@ -1039,11 +1042,40 @@ h1 {
 }
 
 .alerts li::marker {
-  color: var(--warning);
+  color: var(--on-surface-faint);
 }
 
 .alerts li + li {
   margin-top: 2px;
+}
+
+.alerts[data-tone="warning"] {
+  border-color: color-mix(in srgb, var(--warning) 32%, transparent);
+  color: var(--on-warning-container);
+  background:
+    linear-gradient(120deg, var(--warning-soft), transparent 72%),
+    var(--warning-container);
+}
+
+@supports not (background: color-mix(in srgb, red 20%, transparent)) {
+  .alerts[data-tone="warning"] {
+    border-color: var(--warning);
+  }
+}
+
+.alerts[data-tone="warning"] .alerts-icon {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+
+.alerts[data-tone="warning"] .count {
+  color: var(--on-warning-container);
+  background: var(--warning-soft);
+  border-color: transparent;
+}
+
+.alerts[data-tone="warning"] li::marker {
+  color: var(--warning);
 }
 
 .alerts[data-tone="danger"] {
@@ -1062,10 +1094,33 @@ h1 {
 .alerts[data-tone="danger"] .count {
   color: var(--on-danger-container);
   background: var(--danger-soft);
+  border-color: transparent;
 }
 
 .alerts[data-tone="danger"] li::marker {
   color: var(--danger);
+}
+
+.alerts[data-tone="success"] {
+  border-color: color-mix(in srgb, var(--success) 28%, transparent);
+  color: var(--on-success-container);
+  background:
+    linear-gradient(120deg, var(--success-soft), transparent 72%),
+    var(--success-container);
+}
+
+.alerts[data-tone="success"] .alerts-icon {
+  color: var(--success);
+  background: var(--success-soft);
+}
+
+.alerts[data-tone="success"] ul {
+  padding-left: 0;
+  list-style: none;
+}
+
+.alerts[data-tone="success"] li::marker {
+  content: none;
 }
 
 /* ---------------------------------- 07 services ---------------------------- */
@@ -1385,7 +1440,7 @@ h1 {
   grid-template-columns: 44px minmax(0, 1fr) 104px 88px 58px 112px 76px 64px;
   align-items: center;
   gap: 12px;
-  min-height: 78px;
+  min-height: 80px;
   padding: 12px 16px 12px 18px;
   border-radius: 0;
   background: transparent;
@@ -1736,7 +1791,7 @@ h1 {
   grid-template-columns: 44px minmax(0, 1fr) 64px 26px;
   align-items: center;
   gap: 14px;
-  min-height: 78px;
+  min-height: 80px;
   padding: 12px 16px 12px 18px;
   pointer-events: none;
 }

@@ -28,6 +28,11 @@
   state; availability and latency notes identify the worst/slowest service;
   the foot shows collector time and probe count. Alert severity now switches to
   the danger role when a service is down or Caddy/TLS is unhealthy.
+- **Layout stability.** The health ribbon is always present (checking, success,
+  warning or danger) and keeps its height; the overview foot and live chip have
+  stable widths. Cold-load CLS drops from ~0.11 to <0.001 at 1440 px. The
+  desktop row minimum rises to 80 px so the skeleton and real rows settle
+  closer together.
 - **Interaction and accessibility.** Search has a visible clear control and
   keeps the `/` shortcut; filters are 44 px on coarse pointers; the theme
   change uses a small circular View Transition from the button; the

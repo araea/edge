@@ -522,21 +522,29 @@
 
   /* ------------------------------ alerts ------------------------------ */
 
-  function renderAlerts(value, tone = "warning") {
+  function renderAlerts(value, tone = "warning", success = null) {
     const warnings = Array.isArray(value) ? value.filter((item) => typeof item === "string" && item.trim()) : [];
     const box = $("alerts");
     const list = $("warning-list");
     if (!box || !list) return;
-    box.dataset.tone = tone;
+    const hasWarnings = warnings.length > 0;
+    const successTone = success?.tone || "success";
+    box.dataset.tone = hasWarnings ? tone : successTone;
+    setText("alerts-title", hasWarnings ? "需要注意" : (success?.title || "运行正常"));
     setText("warning-count", String(warnings.length));
+    const count = $("warning-count");
+    if (count) count.hidden = !hasWarnings;
+    const iconUse = box.querySelector(".alerts-icon use");
+    const useAlert = hasWarnings || successTone === "warning" || successTone === "danger";
+    if (iconUse) iconUse.setAttribute("href", useAlert ? "#i-alert" : "#i-check");
     const fragment = document.createDocumentFragment();
-    warnings.forEach((item) => {
+    (hasWarnings ? warnings : [success?.text || "所有服务在线，无告警"]).forEach((item) => {
       const li = document.createElement("li");
       li.textContent = item;
       fragment.append(li);
     });
     list.replaceChildren(fragment);
-    box.hidden = warnings.length === 0;
+    box.hidden = false;
   }
 
   /* ------------------------------ services ------------------------------ */
@@ -976,8 +984,16 @@
     const counts = data.summary || {};
     const caddyState = data.caddy?.status;
     const alertTone = (num(counts.down) || 0) > 0 || (caddyState && caddyState !== "up") ? "danger" : "warning";
+    const unknownCount = num(counts.unknown) || 0;
+    const totalCount = num(counts.total) ?? services.length;
+    const successInfo =
+      totalCount === 0
+        ? { title: "尚无服务", text: "用 edge add 添加第一个服务", tone: "neutral" }
+        : unknownCount > 0
+          ? { title: "状态待确认", text: `${unknownCount} 项服务状态未知`, tone: "warning" }
+          : { title: "运行正常", text: "所有服务在线，无告警", tone: "success" };
     renderOverview(data, { cached });
-    renderAlerts(data.warnings, alertTone);
+    renderAlerts(data.warnings, alertTone, successInfo);
     renderServices(services);
     renderPanels(data);
 
@@ -1040,6 +1056,7 @@
       );
     } else {
       setText("summary-meta", "无法读取 status.json（离线）");
+      renderAlerts(["无法读取 status.json（离线）"], "danger");
     }
     const overview = $("overview");
     if (overview) overview.dataset.state = state === "down" ? "down" : "degraded";
@@ -1087,6 +1104,7 @@
     if (list) list.hidden = false;
     const empty = $("list-empty");
     if (empty) empty.hidden = true;
+    renderAlerts([`无法读取 status.json（${reason}）`], "danger");
     document.title = "! Araea · 服务台";
     announce(`无法读取状态：${reason}`);
   }
