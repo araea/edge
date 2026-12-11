@@ -193,6 +193,8 @@ Schema 3 is additive over schema 2. It adds:
   seeded from systemd's start time for unit-backed services;
 - `services[].latency_buckets` / `latency_24h_ms` — hourly latency history in
   the same ring as availability (old two-field buckets are upgraded in place);
+- `services[].latency_recent` — the last 24 probes (about 12 minutes), used for
+  the row sparkline so the trend is useful immediately after a deploy;
 - `backup.count` / `last_at` / `last_age_s` / `timer_active` — backup freshness
   without exposing archive names;
 - `caddy.cert_issuer`, `system.swap_pct`, `system.disk_inode_pct` and
@@ -217,7 +219,8 @@ AA contrast/focus/reflow rules. `axe-core` runs clean at 1440, 768, 390 and
   24-slot timeline with a visible track; the percentage is always text.
 - **Information that answers the next question**: the status column shows how
   long the current state has lasted (`稳定 4 天`, `持续 13 分钟`), the latency
-  cell adds a restrained 24h sparkline, and the overview's availability and
+  cell adds a restrained recent-probe sparkline (with 24h buckets in the
+  payload), and the overview's availability and
   latency notes name the worst/slowest service. Backup freshness, collector
   duration, certificate issuer, swap and inode use are visible without a
   separate diagnostics page.

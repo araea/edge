@@ -13,12 +13,14 @@
   monochrome layer for Android themed icons.
 - **Status schema 3.** Adds collector duration/probe count, per-service
   `state_since`/`state_age_s` (initialised from the systemd start time when
-  available), 24h latency buckets and `latency_24h_ms`, backup freshness
+  available), 24h latency buckets, `latency_24h_ms` and `latency_recent`,
+  backup freshness
   (`count`, `last_at`, `last_age_s`, `timer_active`), certificate issuer,
   swap and inode figures. Existing fields are unchanged.
 - **More information per row, less repetition.** A single column header
   replaces per-cell labels on desktop; rows are 78 px, use a 24-slot timeline
-  with a visible track, and add a restrained 24h latency sparkline. The status
+  with a visible track, and add a restrained recent-probe latency sparkline
+  (24h buckets remain in the JSON). The status
   column now answers “how long has it been like this” (`稳定 4 天`,
   `持续 13 分钟`) instead of repeating the unit state; the unit state remains
   in the tooltip and the accessible name.

@@ -655,7 +655,22 @@
 
     link.querySelector(".service-latency b").textContent = latency;
     link.querySelector(".service-uptime b").textContent = uptime;
-    renderSpark(link.querySelector(".spark"), service.latency_buckets);
+    const recentLatency = Array.isArray(service.latency_recent) ? service.latency_recent : null;
+    const sparkData =
+      state === "down" || num(service.latency_ms) === null
+        ? null
+        : recentLatency && recentLatency.length >= 2
+          ? recentLatency
+          : service.latency_buckets;
+    renderSpark(link.querySelector(".spark"), sparkData);
+    const latencyCell = link.querySelector(".service-latency");
+    if (latencyCell) {
+      const avg24 = latencyText(service.latency_24h_ms);
+      latencyCell.title =
+        recentLatency && recentLatency.length >= 2
+          ? `最近 ${recentLatency.length} 次探测 · 24h 平均 ${avg24}`
+          : `24h 平均 ${avg24}`;
+    }
     const versionNode = link.querySelector(".service-version b");
     versionNode.textContent = version;
     versionNode.title = fullVersion(service.version);

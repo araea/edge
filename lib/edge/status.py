@@ -545,6 +545,7 @@ def update_uptime(results: list[dict[str, Any]], now: float) -> tuple[int, int]:
     state_path = STATE_DIR / "uptime.json"
     state = load_json(state_path, {"hours": {}}) or {"hours": {}}
     hours = state.setdefault("hours", {})
+    recent = state.setdefault("recent", {})
     hour = int(now // 3600)
     for key in list(hours):
         try:
@@ -568,6 +569,12 @@ def update_uptime(results: list[dict[str, Any]], now: float) -> tuple[int, int]:
         if isinstance(latency, (int, float)) and not isinstance(latency, bool):
             bucket[2] += float(latency)
             bucket[3] += 1
+        samples = recent.get(sid)
+        if not isinstance(samples, list):
+            samples = []
+        if isinstance(latency, (int, float)) and not isinstance(latency, bool):
+            samples.append(round(float(latency), 1))
+        recent[sid] = samples[-24:]
 
     aggregate_up = aggregate_total = 0
     for service in results:
@@ -596,9 +603,14 @@ def update_uptime(results: list[dict[str, Any]], now: float) -> tuple[int, int]:
         service["uptime_24h"] = round(100 * total_up / total, 1) if total else None
         service["latency_buckets"] = latency_buckets
         service["latency_24h_ms"] = round(latency_sum / latency_count, 1) if latency_count else None
+        service["latency_recent"] = list(recent.get(sid) or [])[-24:]
         service["uptime_reference_at"] = int(now)
         aggregate_up += total_up
         aggregate_total += total
+    live_ids = {str(service["id"]) for service in results}
+    for sid in list(recent):
+        if sid not in live_ids:
+            del recent[sid]
     write_json(state_path, state, mode=0o600)
     return aggregate_up, aggregate_total
 
