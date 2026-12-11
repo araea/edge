@@ -38,8 +38,9 @@ After:
 
 - **One owner**: this repository owns `/etc/caddy`. App deploys only restart
   their own unit. Adding a service is `edge add`.
-- **Modular routes**: `routes/10-hub.caddy`, `20-yuantian.caddy`, `90-chx.caddy`.
-  New services sort before the CHX catch-all and win.
+- **Modular routes**: `routes/05-private.caddy`, `10-hub.caddy`,
+  `20-yuantian.caddy`, `90-chx.caddy`. New services sort before the CHX
+  catch-all and win.
 - **Secrets out of config**: `/etc/caddy/edge.env` (0600), injected by systemd;
   the Caddyfile only contains `{$WMSLINK_TOKEN}`.
 - **Browser token cleanup**: a `?k=` navigation plants the cookie and redirects
@@ -201,7 +202,9 @@ the exact commands.
 
 - App backends bind loopback only: CHX 8787, yuantian 8788, wmsout 9081.
 - Caddy is the only public listener: 443 (both sites), 8443 (relay), plus SSH
-  on 22/80/2222/22022 for the relay's restricted tunnel user.
+  on 22/80/2222/22022 for the relay's restricted tunnel user. Caddy itself runs
+  with `ProtectSystem=strict`, no new privileges, a bounded capability set and
+  write access only to `/var/lib/caddy`.
 - The public edge blocks `/healthz`, `/api/health`, `/api/access`, `/api/refresh`
   and `/api/version` with 404.
 - `/etc/caddy/edge.env` is 0600; the Caddyfile is safe to read.

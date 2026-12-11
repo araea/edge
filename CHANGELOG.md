@@ -21,3 +21,14 @@ First release of the consolidated edge.
 - Upstream keepalive set to 55 s (below the Node/Python 65 s idle timeout).
 - Installer validates before touching production, backs up config, health-checks
   all public routes and rolls Caddy back on failure.
+- Hardening: Caddy sandbox (exposure score 8.8 → 3.4), SSH key-only baseline,
+  journald 500 MB cap, hostname/kernel removed from the public status file.
+- Correctness fixes found by end-to-end tests: private diagnostics must be a
+  `handle` before the CHX catch-all; argon2id `basic_auth` needs its algorithm;
+  `.webmanifest` needs an explicit content type; backup needs
+  `CAP_DAC_READ_SEARCH` to read 0700 app state; the installer's health check
+  must not roll back Caddy just because an app is unhealthy.
+- `edge add` defaults to `Host: 127.0.0.1:<port>`; `--preserve-host` keeps the
+  original Host. Auth is the only private mode; no misleading `--private`.
+- Managed route/app pruning (`.edge-managed`) keeps removed built-ins from
+  lingering while preserving user routes added by `edge add`.
