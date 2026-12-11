@@ -7,6 +7,8 @@ versioned directory of tiny route files, a service directory at `/hub/`, a
 30-second health collector and a daily consistent backup. No extra daemon: the
 hub is static, and the collector is a systemd timer.
 
+![Araea Edge service hub](docs/hub-dark.png)
+
 ```
 Internet
    │  :443 (h2/h3)                     :8443 (h2/h3)
