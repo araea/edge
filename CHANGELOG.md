@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.2.0 — 2026-12-11
+
+- **Hub redesign** around a Material 3 Expressive token system and Apple HIG
+  interaction rules: compact overview, a single dense service list, inline
+  infrastructure panels, 44 px controls, visible focus, reduced-motion /
+  reduced-transparency / increased-contrast support, and a 320 px reflow.
+- **More signal, less scrolling**: global 24h availability, mean probe latency,
+  tunnel state and certificate runway in one band; services expose latency,
+  24h availability, version, systemd state and a 24h availability strip. The
+  warning banner now sits directly below the overview, not at the page bottom.
+- **Search and filters**: `/` focuses search, `r` refreshes, `Esc` clears; all /
+  online / attention / offline filters carry live counts. The last status is
+  cached in `localStorage`, renders immediately on repeat visits and is marked
+  as cached until the next fetch lands.
+- **Performance**: inline pre-paint theme boot (CSP-hashed), no web fonts, no
+  new runtime dependencies, skeleton rows that reserve layout before the first
+  status response, ETag-revalidated `status.json`, and content-hashed CSS/JS
+  served as immutable. HTML remains revalidated; `status.json` is no longer
+  fetched with a cache-busting timestamp.
+- **Correctness**: `status.json` schema 2 adds weighted
+  `summary.availability_24h` and `summary.avg_latency_ms`; the service list
+  renders the systemd `unit_active` state that was already collected but never
+  shown. Stale collector output, failed fetches and offline state are visually
+  distinct from a healthy page.
+- **Security**: tighter CSP with `script-src-attr 'none'`, explicit object /
+  worker / frame restrictions, and a deploy-time guard that fails the install if
+  the inline boot script hash does not match `routes/10-hub.caddy`.
+- **Docs**: refreshed dark, light and mobile screenshots; notes for the cache
+  and verification model.
+
 ## 1.1.0 — 2026-12-11
 
 - **Root is the service hub**: `/` serves the directory, `/status.json` and the

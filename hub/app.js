@@ -2,19 +2,37 @@
   "use strict";
 
   const REFRESH_MS = 15_000;
+  const FETCH_TIMEOUT = 6_000;
+  const STALE_AFTER_S = 90;
   const STATUS_URL = "./status.json";
+  const THEME_KEY = "edge-theme";
+  const CACHE_KEY = "edge-status-v2";
   const ICONS = new Set(["hub", "chx", "yuantian", "relay", "outbox", "globe"]);
-  const LABELS = { up: "在线", degraded: "降级", down: "离线", unknown: "未知" };
+
+  const STATUS = {
+    up: { label: "在线", tone: "success" },
+    degraded: { label: "降级", tone: "warning" },
+    down: { label: "离线", tone: "danger" },
+    unknown: { label: "未知", tone: "neutral" },
+  };
+  const TUNNEL = {
+    up: { label: "在线", tone: "success" },
+    degraded: { label: "备用", tone: "warning" },
+    down: { label: "中断", tone: "danger" },
+    unknown: { label: "未知", tone: "neutral" },
+  };
 
   const $ = (id) => document.getElementById(id);
-  const fmtTime = new Intl.DateTimeFormat("zh-CN", {
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  const fmtClock = new Intl.DateTimeFormat("zh-CN", {
     timeZone: "Asia/Shanghai",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
     hour12: false,
   });
-  const fmtShort = new Intl.DateTimeFormat("zh-CN", {
+  const fmtDateTime = new Intl.DateTimeFormat("zh-CN", {
     timeZone: "Asia/Shanghai",
     month: "2-digit",
     day: "2-digit",
@@ -22,97 +40,191 @@
     minute: "2-digit",
     hour12: false,
   });
+  const fmtHour = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    hour: "2-digit",
+    hour12: false,
+  });
 
   let latest = null;
-  let cards = new Map();
-  let signature = "";
+  let latestFetchedAt = 0;
   let lastFetch = 0;
   let loading = false;
+  let cards = new Map();
+  let serviceData = new Map();
+  let signature = null;
+  let filter = "all";
+  let query = "";
+  let lastStateKey = "";
+  let lastAnnouncement = "";
 
   /* ------------------------------ theme ------------------------------ */
 
-  function preferredTheme() {
-    const saved = localStorage.getItem("edge-theme");
-    if (saved === "dark" || saved === "light") return saved;
+  function safeRead(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  function safeWrite(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* storage may be disabled */
+    }
+  }
+
+  function systemTheme() {
     return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
   }
 
-  function applyTheme(theme) {
+  function storedTheme() {
+    const value = safeRead(THEME_KEY);
+    return value === "light" || value === "dark" ? value : null;
+  }
+
+  function currentTheme() {
+    return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  }
+
+  function applyTheme(theme, { persist = false } = {}) {
     document.documentElement.dataset.theme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "light" ? "#f2f5f3" : "#0f1214");
+    if (meta) meta.content = theme === "light" ? "#f2f6f3" : "#0a0f10";
+    if (persist) safeWrite(THEME_KEY, theme);
+
     const button = $("theme");
-    const use = button?.querySelector("use");
+    if (!button) return;
+    const use = button.querySelector("use");
     if (use) use.setAttribute("href", theme === "light" ? "#i-moon" : "#i-sun");
-    if (button) button.setAttribute("aria-label", theme === "light" ? "切换到深色主题" : "切换到浅色主题");
+    const label = theme === "light" ? "切换到深色主题" : "切换到浅色主题";
+    button.setAttribute("aria-label", label);
+    button.title = label;
   }
 
   function toggleTheme() {
-    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    localStorage.setItem("edge-theme", next);
-    applyTheme(next);
+    const next = currentTheme() === "light" ? "dark" : "light";
+    const update = () => applyTheme(next, { persist: true });
+    if (document.startViewTransition && !reducedMotion.matches) {
+      document.startViewTransition(update);
+    } else {
+      update();
+    }
   }
 
   /* ------------------------------ clock ------------------------------ */
 
   function tickClock() {
     const clock = $("clock");
-    if (clock) clock.textContent = fmtTime.format(new Date());
+    if (clock) clock.textContent = fmtClock.format(new Date());
   }
 
   /* ------------------------------ helpers ------------------------------ */
 
-  function icon(name) {
-    return ICONS.has(name) ? name : "globe";
+  function num(value) {
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
   }
 
-  function setChip(el, state, text) {
-    if (!el) return;
-    el.dataset.state = state;
-    el.textContent = text;
+  function clamp(value, min = 0, max = 100) {
+    return Math.min(max, Math.max(min, value));
   }
 
-  function statusText(state) {
-    return LABELS[state] || "未知";
+  function setText(id, value) {
+    const node = $(id);
+    if (node) node.textContent = value;
   }
 
-  function latencyText(ms) {
-    return typeof ms === "number" && Number.isFinite(ms) ? `${ms.toFixed(1)} ms` : "—";
+  function setTone(node, tone) {
+    if (!node) return;
+    if (tone && tone !== "neutral") node.dataset.tone = tone;
+    else delete node.dataset.tone;
   }
 
-  function uptimeText(value) {
-    return typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(1)}%` : "—";
+  function setStatusChip(node, state, text) {
+    if (!node) return;
+    node.dataset.state = state;
+    node.textContent = text;
+  }
+
+  function setLiveChip(text, tone) {
+    const chip = $("live-chip");
+    if (!chip) return;
+    chip.dataset.tone = tone || "neutral";
+    setText("live-chip-text", text);
+  }
+
+  function statusMeta(state) {
+    return STATUS[state] || STATUS.unknown;
+  }
+
+  function tunnelMeta(state) {
+    return TUNNEL[state] || TUNNEL.unknown;
+  }
+
+  function iconName(value) {
+    return ICONS.has(value) ? value : "globe";
+  }
+
+  function latencyText(value) {
+    const ms = num(value);
+    if (ms === null) return "—";
+    if (ms >= 1000) return `${(ms / 1000).toFixed(2)} s`;
+    return `${ms.toFixed(1)} ms`;
+  }
+
+  function pctText(value) {
+    const pct = num(value);
+    return pct === null ? "—" : `${pct.toFixed(1)}%`;
   }
 
   function versionText(value) {
     if (value === null || value === undefined || value === "") return "—";
     const text = String(value);
-    return text.length > 16 ? `${text.slice(0, 15)}…` : text;
+    return text.length > 18 ? `${text.slice(0, 17)}…` : text;
+  }
+
+  function fullVersion(value) {
+    return value === null || value === undefined || value === "" ? "" : String(value);
   }
 
   function duration(seconds) {
-    if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0) return "—";
-    const days = Math.floor(seconds / 86400);
-    const hours = Math.floor((seconds % 86400) / 3600);
+    const value = num(seconds);
+    if (value === null || value < 0) return "—";
+    const days = Math.floor(value / 86400);
+    const hours = Math.floor((value % 86400) / 3600);
+    const minutes = Math.floor((value % 3600) / 60);
     if (days > 0) return `${days} 天 ${hours} 小时`;
-    const minutes = Math.floor((seconds % 3600) / 60);
     if (hours > 0) return `${hours} 小时 ${minutes} 分`;
     return `${minutes} 分`;
   }
 
   function ageText(seconds) {
-    if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0) return "—";
-    if (seconds < 60) return `${Math.round(seconds)} 秒前`;
-    if (seconds < 3600) return `${Math.round(seconds / 60)} 分钟前`;
-    if (seconds < 86400) return `${(seconds / 3600).toFixed(1)} 小时前`;
-    return `${(seconds / 86400).toFixed(1)} 天前`;
+    const value = num(seconds);
+    if (value === null || value < 0) return "—";
+    if (value < 5) return "刚刚";
+    if (value < 60) return `${Math.round(value)} 秒前`;
+    if (value < 3600) return `${Math.round(value / 60)} 分钟前`;
+    if (value < 86400) return `${(value / 3600).toFixed(1)} 小时前`;
+    return `${(value / 86400).toFixed(1)} 天前`;
+  }
+
+  function shortAge(seconds) {
+    const value = num(seconds);
+    if (value === null || value < 0) return "—";
+    if (value < 60) return `${Math.max(0, Math.round(value))} 秒`;
+    if (value < 3600) return `${Math.round(value / 60)} 分钟`;
+    if (value < 86400) return `${(value / 3600).toFixed(1)} 小时`;
+    return `${(value / 86400).toFixed(1)} 天`;
   }
 
   function bytes(value) {
-    if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return "—";
+    const size = num(value);
+    if (size === null || size <= 0) return "—";
     const units = ["B", "KiB", "MiB", "GiB", "TiB"];
     let index = 0;
-    let number = value;
+    let number = size;
     while (number >= 1024 && index < units.length - 1) {
       number /= 1024;
       index += 1;
@@ -120,166 +232,501 @@
     return `${number.toFixed(index ? 1 : 0)} ${units[index]}`;
   }
 
-  function setMeter(el, pct, warn = 80, bad = 92) {
-    if (!el) return;
-    const value = typeof pct === "number" && Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
-    el.style.width = `${value}%`;
-    el.classList.toggle("is-warn", value >= warn && value < bad);
-    el.classList.toggle("is-bad", value >= bad);
+  function statusAge(data) {
+    const generated = num(data?.generated_at);
+    if (generated === null || generated <= 0) return null;
+    return Math.max(0, Date.now() / 1000 - generated);
   }
 
-  function setText(id, value) {
-    const el = $(id);
-    if (el) el.textContent = value;
+  function parseTunnelUptime(value) {
+    if (typeof value !== "string") return null;
+    const match = value.match(/(\d+(?:\.\d+)?)%/);
+    return match ? Number(match[1]) : null;
   }
 
-  /* ------------------------------ rendering ------------------------------ */
+  function formatCertDate(value) {
+    if (!value) return "—";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value);
+    return fmtDateTime.format(date);
+  }
+
+  function toneForPct(value, warn, bad) {
+    if (value === null) return "neutral";
+    if (value >= bad) return "danger";
+    if (value >= warn) return "warning";
+    return "neutral";
+  }
+
+  function formatGenerated(value) {
+    const generated = num(value);
+    if (generated === null || generated <= 0) return "—";
+    return fmtClock.format(new Date(generated * 1000));
+  }
+
+  /* ------------------------------ cache ------------------------------ */
+
+  function validPayload(data) {
+    return Boolean(
+      data &&
+        typeof data === "object" &&
+        Array.isArray(data.services) &&
+        data.summary &&
+        typeof data.summary === "object",
+    );
+  }
+
+  function readCache() {
+    const raw = safeRead(CACHE_KEY);
+    if (!raw) return null;
+    try {
+      const item = JSON.parse(raw);
+      if (!item || !validPayload(item.data)) return null;
+      return {
+        data: item.data,
+        fetchedAt: num(item.fetchedAt) || 0,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function writeCache(data, fetchedAt) {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ fetchedAt, data }));
+    } catch {
+      /* quota or private mode */
+    }
+  }
+
+  /* ------------------------------ overview ------------------------------ */
+
+  function overallState(summary, total) {
+    if (total <= 0) return "unknown";
+    if (num(summary.down) > 0) return "down";
+    if (num(summary.degraded) > 0) return "degraded";
+    if (num(summary.unknown) > 0) return "unknown";
+    return num(summary.up) >= total ? "up" : "degraded";
+  }
+
+  function overallText(state, summary) {
+    if (state === "down") return `${num(summary.down) || 0} 项离线`;
+    if (state === "degraded") return `${num(summary.degraded) || 0} 项降级`;
+    if (state === "unknown") {
+      const unknown = num(summary.unknown) || 0;
+      return unknown > 0 ? `${unknown} 项未知` : "尚无服务";
+    }
+    return "全部在线";
+  }
+
+  function renderScore(services) {
+    const track = $("score-track");
+    if (!track) return;
+    const next = services.map((item) => `${item.status || "unknown"}`).join("|");
+    if (track.dataset.signature === next) return;
+    track.dataset.signature = next;
+    const fragment = document.createDocumentFragment();
+    const rows = services.length ? services : [{ status: "unknown" }];
+    rows.forEach((item) => {
+      const bar = document.createElement("span");
+      const tone = statusMeta(item.status).tone;
+      if (tone !== "neutral") bar.dataset.tone = tone;
+      fragment.append(bar);
+    });
+    track.replaceChildren(fragment);
+  }
+
+  function renderOverview(data, { cached = false } = {}) {
+    const summary = data.summary || {};
+    const services = Array.isArray(data.services) ? data.services : [];
+    const total = num(summary.total) ?? services.length;
+    const up = num(summary.up) ?? 0;
+    const degraded = num(summary.degraded) ?? 0;
+    const down = num(summary.down) ?? 0;
+    const unknown = num(summary.unknown) ?? 0;
+    const age = statusAge(data);
+    const stale = age !== null && age > STALE_AFTER_S;
+    const state = overallState(summary, total);
+
+    setText("up-count", String(up));
+    setText("total-count", String(total));
+    setText("service-count", String(total));
+    const chipState = stale ? "degraded" : state;
+    const chipText = stale ? "状态过期" : overallText(state, summary);
+    setStatusChip($("overall"), chipState, chipText);
+    setTone($("live-chip"), statusMeta(chipState).tone);
+    setLiveChip(chipText, statusMeta(chipState).tone);
+
+    const overview = $("overview");
+    if (overview) overview.dataset.state = chipState;
+    renderScore(services);
+
+    const parts = [];
+    if (up) parts.push(`${up} 在线`);
+    if (degraded) parts.push(`${degraded} 降级`);
+    if (down) parts.push(`${down} 离线`);
+    if (unknown) parts.push(`${unknown} 未知`);
+    if (!parts.length) parts.push("尚无服务");
+
+    let meta = parts.join(" · ");
+    if (age !== null) {
+      meta += stale
+        ? ` · 状态文件 ${shortAge(age)}未更新`
+        : ` · 采集于 ${ageText(age)}`;
+    }
+    if (cached) meta = `上次结果 · ${meta}`;
+    setText("summary-meta", meta);
+
+    const availability =
+      num(summary.availability_24h) ??
+      (() => {
+        const values = services
+          .map((item) => num(item.uptime_24h))
+          .filter((value) => value !== null);
+        return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+      })();
+    const availabilityCount = services.filter((item) => num(item.uptime_24h) !== null).length;
+    setText("stat-availability", pctText(availability));
+    setText("stat-availability-note", availabilityCount ? `${availabilityCount} 项有数据` : "等待采集");
+    setTone($("stat-availability-item"), availability !== null && availability < 95 ? "danger" : availability !== null && availability < 99 ? "warning" : "neutral");
+
+    const latencies = services.map((item) => num(item.latency_ms)).filter((value) => value !== null);
+    const averageLatency = latencies.length ? latencies.reduce((a, b) => a + b, 0) / latencies.length : null;
+    setText("stat-latency", latencyText(averageLatency));
+    setText("stat-latency-note", latencies.length ? `${latencies.length} 项探测` : "等待探测");
+    setTone($("stat-latency-item"), averageLatency !== null && averageLatency > 500 ? "danger" : averageLatency !== null && averageLatency > 100 ? "warning" : "neutral");
+
+    const tunnel = data.tunnel || {};
+    const tunnelInfo = tunnelMeta(tunnel.state || "unknown");
+    setText("stat-tunnel", tunnelInfo.label);
+    setText("stat-tunnel-note", `主 ${tunnelMeta(tunnel.primary || "unknown").label} · 备 ${tunnelMeta(tunnel.backup || "unknown").label}`);
+    setTone($("stat-tunnel-item"), tunnelInfo.tone);
+
+    const caddy = data.caddy || {};
+    const certDays = num(caddy.cert_days);
+    setText("stat-cert", certDays === null ? "—" : `${certDays.toFixed(1)} 天`);
+    setText("stat-cert-note", caddy.cert_not_after ? `至 ${formatCertDate(caddy.cert_not_after)}` : "TLS 探测失败");
+    setTone($("stat-cert-item"), certDays === null ? "neutral" : certDays < 2 ? "danger" : certDays < 4 ? "warning" : "success");
+
+    setText("last-updated", latestFetchedAt ? `更新 ${fmtClock.format(new Date(latestFetchedAt))}` : "尚未更新");
+    setText("generated", caddy ? `采集 ${formatGenerated(data.generated_at)}` : "—");
+  }
+
+  /* ------------------------------ alerts ------------------------------ */
+
+  function renderAlerts(value) {
+    const warnings = Array.isArray(value) ? value.filter((item) => typeof item === "string" && item.trim()) : [];
+    const box = $("alerts");
+    const list = $("warning-list");
+    if (!box || !list) return;
+    setText("warning-count", String(warnings.length));
+    const fragment = document.createDocumentFragment();
+    warnings.forEach((item) => {
+      const li = document.createElement("li");
+      li.textContent = item;
+      fragment.append(li);
+    });
+    list.replaceChildren(fragment);
+    box.hidden = warnings.length === 0;
+  }
+
+  /* ------------------------------ services ------------------------------ */
 
   function cardSignature(services) {
-    return services.map((item) => item.id).join("|");
+    return services.map((item) => `${item.id}:${item.url || ""}:${item.public ? 1 : 0}:${item.auth ? 1 : 0}`).join("|");
   }
 
-  function makeCard(service) {
+  function buildCard(service) {
     const template = $("service-template");
-    const node = template.content.firstElementChild.cloneNode(true);
-    const use = node.querySelector(".service-icon use");
-    if (use) use.setAttribute("href", `#i-${icon(service.icon)}`);
-    const link = node.querySelector(".service-open");
-    const url = service.url;
-    if (url) {
-      link.href = url;
-      if (service.id === "hub") {
-        link.textContent = "当前页";
-        link.setAttribute("aria-disabled", "true");
-      } else if (service.auth) {
-        link.textContent = "需登录";
-      } else if (service.public === false) {
-        link.textContent = "需凭据";
-      }
-      link.append(document.createTextNode(" "));
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("aria-hidden", "true");
-      const arrow = document.createElementNS("http://www.w3.org/2000/svg", "use");
-      arrow.setAttribute("href", "#i-arrow");
-      svg.append(arrow);
-      link.append(svg);
-    } else {
-      link.removeAttribute("href");
-      link.textContent = "仅 API";
-      link.setAttribute("aria-disabled", "true");
+    if (!template) return null;
+    const fragment = template.content.cloneNode(true);
+    const row = fragment.querySelector(".service-row");
+    let link = fragment.querySelector(".service-link");
+    if (!service.url) {
+      const staticLink = document.createElement("div");
+      staticLink.className = `${link.className} is-static`;
+      staticLink.innerHTML = link.innerHTML;
+      row.replaceChild(staticLink, link);
+      link = staticLink;
     }
-    const bars = node.querySelector(".uptime-bars");
-    for (let i = 0; i < 24; i += 1) bars.append(document.createElement("span"));
-    return node;
+    const strip = link.querySelector(".uptime-strip");
+    for (let index = 0; index < 24; index += 1) {
+      const bar = document.createElement("span");
+      bar.setAttribute("aria-hidden", "true");
+      strip.append(bar);
+    }
+    row.dataset.id = service.id;
+    return { row, link };
   }
 
-  function updateCard(node, service) {
-    const state = service.status || "unknown";
-    node.dataset.status = state;
-    const use = node.querySelector(".service-icon use");
-    if (use) use.setAttribute("href", `#i-${icon(service.icon)}`);
-    const name = node.querySelector(".service-name");
-    name.textContent = service.name || service.id;
-    const desc = node.querySelector(".service-desc");
-    desc.textContent = service.desc || "";
-    const pill = node.querySelector(".status-pill");
-    pill.querySelector("span").textContent = statusText(state);
-    const latency = node.querySelector(".service-latency");
-    latency.textContent = latencyText(service.latency_ms);
-    const uptime = node.querySelector(".service-uptime");
-    uptime.textContent = uptimeText(service.uptime_24h);
-    const version = node.querySelector(".service-version");
-    version.textContent = versionText(service.version);
-    version.title = service.version ? String(service.version) : "";
-    const detail = node.querySelector(".service-detail");
-    detail.textContent = service.detail || (state === "up" ? "运行正常" : "—");
-    detail.title = service.detail || "";
+  function unitState(service) {
+    if (service.id === "hub") return { text: "静态页面", tone: "neutral" };
+    if (!service.unit) {
+      return service.kind === "relay" ? { text: "外部链路", tone: "neutral" } : { text: "", tone: "neutral" };
+    }
+    if (service.unit_active === true) return { text: "systemd 运行中", tone: "success" };
+    if (service.unit_active === false) return { text: "systemd 未运行", tone: "danger" };
+    return { text: "systemd 未知", tone: "warning" };
+  }
 
-    const bars = node.querySelectorAll(".uptime-bars span");
+  function serviceAction(service) {
+    if (!service.url) return "仅 API";
+    if (service.id === "hub") return "当前页";
+    if (service.auth) return "需登录";
+    if (service.public === false) return "需凭据";
+    return "打开";
+  }
+
+  function pathLabel(service) {
+    if (service.path) return service.path;
+    if (service.url) {
+      try {
+        const url = new URL(service.url, window.location.href);
+        if (url.port) return `:${url.port}`;
+        if (url.pathname && url.pathname !== "/") return url.pathname;
+      } catch {
+        /* keep fallback */
+      }
+    }
+    return service.kind === "api" ? "API" : "";
+  }
+
+  function updateCard(entry, service) {
+    const state = service.status || "unknown";
+    const info = statusMeta(state);
+    const { row, link } = entry;
+    row.dataset.status = state;
+
+    const use = link.querySelector(".service-icon use");
+    if (use) use.setAttribute("href", `#i-${iconName(service.icon)}`);
+
+    const name = service.name || service.id;
+    const desc = service.desc || "";
+    const path = pathLabel(service);
+    const action = serviceAction(service);
+    const version = versionText(service.version);
+    const latency = latencyText(service.latency_ms);
+    const uptime = pctText(service.uptime_24h);
+    const unit = unitState(service);
+
+    const nameNode = link.querySelector(".service-name");
+    nameNode.textContent = name;
+    nameNode.title = name;
+    const pathNode = link.querySelector(".service-path");
+    pathNode.textContent = path;
+    pathNode.hidden = !path;
+    const descNode = link.querySelector(".service-desc");
+    descNode.textContent = desc;
+    descNode.title = desc;
+
+    const detailNode = link.querySelector(".service-detail");
+    const showDetail = Boolean(service.detail) && (state === "degraded" || state === "down");
+    detailNode.textContent = showDetail ? service.detail : "";
+    detailNode.hidden = !showDetail;
+
+    const pill = link.querySelector(".status-pill");
+    pill.querySelector("span").textContent = info.label;
+    const unitNode = link.querySelector(".service-unit");
+    unitNode.textContent = unit.text;
+    unitNode.hidden = !unit.text;
+    setTone(unitNode, unit.tone);
+
+    link.querySelector(".service-latency b").textContent = latency;
+    link.querySelector(".service-uptime b").textContent = uptime;
+    const versionNode = link.querySelector(".service-version b");
+    versionNode.textContent = version;
+    versionNode.title = fullVersion(service.version);
+
+    const actionNode = link.querySelector(".service-action-text");
+    actionNode.textContent = action;
+
+    if (link.tagName === "A") {
+      link.href = service.url;
+      if (service.id === "hub") link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+    link.classList.toggle("is-static", !service.url);
+
+    const labelParts = [name, info.label];
+    if (service.detail && (state === "degraded" || state === "down")) labelParts.push(service.detail);
+    if (latency !== "—") labelParts.push(`延迟 ${latency}`);
+    if (uptime !== "—") labelParts.push(`24 小时可用率 ${uptime}`);
+    if (version !== "—") labelParts.push(`版本 ${version}`);
+    if (unit.text) labelParts.push(unit.text);
+    labelParts.push(action === "打开" ? "打开链接" : action);
+    link.setAttribute("aria-label", labelParts.join("，"));
+
+    const strip = link.querySelector(".uptime-strip");
+    const bars = strip.querySelectorAll("span");
     const buckets = Array.isArray(service.uptime_buckets) ? service.uptime_buckets : [];
+    const generated = num(service.uptime_reference_at) ?? num(latest?.generated_at);
     bars.forEach((bar, index) => {
-      const value = buckets[index];
-      if (typeof value !== "number" || !Number.isFinite(value)) {
-        bar.style.setProperty("--h", "10%");
-        bar.style.setProperty("--bar", "var(--faint)");
-        bar.style.opacity = "0.35";
+      const value = num(buckets[index]);
+      if (value === null) {
+        bar.dataset.level = "empty";
+        bar.title = "无数据";
         return;
       }
-      bar.style.setProperty("--h", `${Math.max(8, value)}%`);
-      bar.style.setProperty("--bar", value >= 90 ? "var(--accent)" : value >= 60 ? "var(--warn)" : "var(--bad)");
-      bar.style.opacity = "";
-      bar.title = `${value}%`;
+      const level = value >= 90 ? "good" : value >= 60 ? "warn" : "bad";
+      bar.dataset.level = level;
+      const date = generated === null ? null : new Date((generated - (23 - index) * 3600) * 1000);
+      const hour = date ? fmtHour.format(date) : "—";
+      bar.title = `${hour} 时 · ${value}%`;
     });
+    strip.title = service.uptime_24h !== null && service.uptime_24h !== undefined
+      ? `过去 24 小时可用率 ${uptime}`
+      : "过去 24 小时暂无完整数据";
+  }
+
+  function renderSkeletons() {
+    const list = $("service-list");
+    if (!list || list.querySelector(".service-row")) return;
+    const placeholder = $("list-placeholder");
+    if (placeholder) placeholder.hidden = true;
+    list.setAttribute("aria-busy", "true");
+    const fragment = document.createDocumentFragment();
+    for (let index = 0; index < 5; index += 1) {
+      const row = document.createElement("li");
+      row.className = "service-row skeleton-row";
+      row.setAttribute("aria-hidden", "true");
+      row.innerHTML = '<div class="service-link"><span class="skeleton-icon"></span><span class="skeleton-main"><span class="skeleton-line skeleton-line-title"></span><span class="skeleton-line skeleton-line-desc"></span></span><span class="skeleton-bar"></span><span class="skeleton-arrow"></span></div>';
+      fragment.append(row);
+    }
+    list.append(fragment);
+  }
+
+  function clearSkeletons() {
+    document.querySelectorAll(".skeleton-row").forEach((row) => row.remove());
+    const list = $("service-list");
+    if (list) list.removeAttribute("aria-busy");
   }
 
   function renderServices(services) {
-    const grid = $("service-grid");
+    const list = $("service-list");
+    const placeholder = $("list-placeholder");
+    if (!list) return;
+    list.removeAttribute("aria-busy");
     const next = cardSignature(services);
     if (next !== signature) {
+      const focusedId = document.activeElement?.closest?.(".service-row")?.dataset.id || "";
       signature = next;
       cards = new Map();
-      grid.replaceChildren();
+      serviceData = new Map();
+      list.querySelectorAll(".service-row").forEach((row) => row.remove());
+      if (!services.length) {
+        if (placeholder) {
+          placeholder.textContent = "还没有服务。用 edge add 添加一个。";
+          placeholder.hidden = false;
+        }
+      } else if (placeholder) {
+        placeholder.hidden = true;
+      }
+      const fragment = document.createDocumentFragment();
       services.forEach((service) => {
-        const node = makeCard(service);
-        cards.set(service.id, node);
-        grid.append(node);
+        const entry = buildCard(service);
+        if (!entry) return;
+        cards.set(service.id, entry);
+        fragment.append(entry.row);
       });
+      list.append(fragment);
+      if (focusedId && cards.has(focusedId)) cards.get(focusedId).link.focus({ preventScroll: true });
     }
+
     services.forEach((service) => {
-      const node = cards.get(service.id);
-      if (node) updateCard(node, service);
+      serviceData.set(service.id, service);
+      const entry = cards.get(service.id);
+      if (entry) updateCard(entry, service);
     });
+    applyFilters();
+  }
+
+  function matchesFilter(service) {
+    const state = service.status || "unknown";
+    if (filter === "up" && state !== "up") return false;
+    if (filter === "attention" && state !== "degraded" && state !== "unknown") return false;
+    if (filter === "down" && state !== "down") return false;
+    if (!query) return true;
+    const haystack = [
+      service.name,
+      service.id,
+      service.desc,
+      service.path,
+      service.detail,
+      service.kind,
+      service.version,
+      service.url,
+      statusMeta(state).label,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase("zh-CN");
+    return haystack.includes(query);
+  }
+
+  function applyFilters() {
+    const services = Array.from(serviceData.values());
+    const counts = {
+      all: services.length,
+      up: services.filter((item) => (item.status || "unknown") === "up").length,
+      attention: services.filter((item) => ["degraded", "unknown"].includes(item.status || "unknown")).length,
+      down: services.filter((item) => (item.status || "unknown") === "down").length,
+    };
+    document.querySelectorAll(".filter").forEach((button) => {
+      const key = button.dataset.filter;
+      const value = button.querySelector("span");
+      if (value) value.textContent = String(counts[key] ?? 0);
+      button.setAttribute("aria-pressed", key === filter ? "true" : "false");
+    });
+
+    let visible = 0;
+    cards.forEach((entry, id) => {
+      const service = serviceData.get(id);
+      if (!service) {
+        entry.row.hidden = true;
+        return;
+      }
+      const match = matchesFilter(service);
+      entry.row.hidden = !match;
+      if (match) visible += 1;
+    });
+
+    const list = $("service-list");
+    const placeholder = $("list-placeholder");
+    const empty = $("list-empty");
     if (!services.length) {
-      grid.innerHTML = '<p class="service-detail">还没有服务。用 <code>edge add</code> 添加一个。</p>';
+      if (list) list.hidden = false;
+      if (placeholder) placeholder.hidden = false;
+      if (empty) empty.hidden = true;
+    } else if (visible === 0) {
+      if (list) list.hidden = true;
+      if (placeholder) placeholder.hidden = true;
+      if (empty) empty.hidden = false;
+    } else {
+      if (list) list.hidden = false;
+      if (placeholder) placeholder.hidden = true;
+      if (empty) empty.hidden = true;
+    }
+
+    if (query || filter !== "all") {
+      const text = visible === 0 ? "没有匹配的服务" : `显示 ${visible} / ${services.length} 个服务`;
+      announce(text);
     }
   }
 
-  function renderSummary(data) {
-    const summary = data.summary || {};
-    const services = Array.isArray(data.services) ? data.services : [];
-    const up = Number(summary.up || 0);
-    const degraded = Number(summary.degraded || 0);
-    const down = Number(summary.down || 0);
-    const total = Number(summary.total || services.length || 0);
-    setText("up-count", String(up));
-    setText("total-count", String(total));
+  /* ------------------------------ infrastructure ------------------------------ */
 
-    let state = "unknown";
-    let text = "读取中";
-    if (down > 0) {
-      state = "down";
-      text = `${down} 项离线`;
-    } else if (degraded > 0) {
-      state = "degraded";
-      text = `${degraded} 项降级`;
-    } else if (up > 0 && up === total) {
-      state = "up";
-      text = "全部在线";
-    } else if (total === 0) {
-      state = "unknown";
-      text = "尚无服务";
-    }
-    const chip = $("overall");
-    setChip(chip, state, text);
+  function setGauge(node, value, tone, label) {
+    if (!node) return;
+    const pct = clamp(value ?? 0);
+    node.style.setProperty("--gauge-value", pct.toFixed(1));
+    setTone(node, tone);
+    if (label) node.setAttribute("aria-label", label);
+  }
 
-    const parts = [`${up} 在线`];
-    if (degraded) parts.push(`${degraded} 降级`);
-    if (down) parts.push(`${down} 离线`);
-    if (summary.unknown) parts.push(`${summary.unknown} 未知`);
-    const meta = $("summary-meta");
-    const age = Math.max(0, Math.floor(Date.now() / 1000 - Number(data.generated_at || 0)));
-    if (age > 90) {
-      meta.textContent = `状态文件已 ${duration(age)}未更新 · ${parts.join(" · ")}`;
-      chip.dataset.state = "degraded";
-    } else {
-      meta.textContent = parts.join(" · ");
-    }
-    $("pulse").style.setProperty("--pulse-color", state === "down" ? "var(--bad)" : state === "degraded" ? "var(--warn)" : "var(--ok)");
-    $("pulse").style.visibility = state === "unknown" ? "hidden" : "visible";
-    const generatedAt = Number(data.generated_at);
-    if (Number.isFinite(generatedAt) && generatedAt > 0) {
-      setText("generated", `采集 ${fmtShort.format(new Date(generatedAt * 1000))}`);
-    }
+  function setMetricTone(node, tone) {
+    if (!node) return;
+    if (tone && tone !== "neutral") node.dataset.tone = tone;
+    else delete node.dataset.tone;
   }
 
   function renderPanels(data) {
@@ -288,135 +735,377 @@
     const tunnel = data.tunnel || {};
 
     setText("system-host", system.host || "—");
-    setText("system-load", `${system.load1 ?? "—"} / ${system.cpu ?? "—"} 核`);
-    setText("system-mem", `${system.mem_pct ?? "—"}% · ${bytes(system.mem_used)} / ${bytes(system.mem_total)}`);
-    setText("system-disk", `${system.disk_pct ?? "—"}% · ${bytes(system.disk_free)} 可用`);
-    setMeter($("system-load-bar"), typeof system.load1 === "number" && system.cpu ? (system.load1 / system.cpu) * 100 : 0, 70, 90);
-    setMeter($("system-mem-bar"), system.mem_pct, 80, 92);
-    setMeter($("system-disk-bar"), system.disk_pct, 80, 92);
-    setText("system-foot", `${system.cpu || "—"} 核 · 已运行 ${duration(system.uptime_s)}`);
+    const cpu = num(system.cpu) || 1;
+    const load = num(system.load1);
+    const loadPct = load === null ? 0 : clamp((load / cpu) * 100);
+    setText("system-load-value", load === null ? "—" : load.toFixed(2));
+    setText("system-load-note", `${cpu} 核`);
+    setGauge($("gauge-load"), loadPct, toneForPct(loadPct, 70, 90), `1 分钟负载 ${load === null ? "未知" : load.toFixed(2)}，共 ${cpu} 核`);
+
+    const memPct = num(system.mem_pct);
+    setText("system-mem-value", memPct === null ? "—" : `${Math.round(memPct)}%`);
+    setText("system-mem-note", system.mem_used ? `${bytes(system.mem_used)} 已用` : "—");
+    setGauge(
+      $("gauge-mem"),
+      memPct,
+      toneForPct(memPct, 80, 92),
+      `内存使用率 ${memPct === null ? "未知" : memPct.toFixed(1) + "%"}，已用 ${bytes(system.mem_used)} / ${bytes(system.mem_total)}`,
+    );
+
+    const diskPct = num(system.disk_pct);
+    setText("system-disk-value", diskPct === null ? "—" : `${Math.round(diskPct)}%`);
+    setText("system-disk-note", `${bytes(system.disk_free)} 可用`);
+    setGauge($("gauge-disk"), diskPct, toneForPct(diskPct, 80, 90), `磁盘使用率 ${diskPct === null ? "未知" : diskPct.toFixed(1) + "%"}`);
+    setText(
+      "system-foot",
+      `L5 ${num(system.load5)?.toFixed(2) ?? "—"} · L15 ${num(system.load15)?.toFixed(2) ?? "—"} · 已运行 ${duration(system.uptime_s)}`,
+    );
 
     const tunnelState = tunnel.state || "unknown";
-    setChip($("link-state"), tunnelState, tunnelState === "down" ? "中断" : tunnelState === "unknown" ? "未知" : tunnelState === "degraded" ? "备用" : "在线");
-    setText("link-primary", tunnel.primary === "up" ? "在线" : tunnel.primary === "down" ? "离线" : "未知");
-    setText("link-backup", tunnel.backup === "up" ? "在线" : tunnel.backup === "down" ? "离线" : "未知");
+    const tunnelInfo = tunnelMeta(tunnelState);
+    setStatusChip($("link-state"), tunnelState, tunnelInfo.label);
+    const primary = tunnelMeta(tunnel.primary || "unknown");
+    const backup = tunnelMeta(tunnel.backup || "unknown");
+    setText("link-primary", primary.label);
+    setText("link-backup", backup.label);
+    setMetricTone($("link-primary"), primary.tone);
+    setMetricTone($("link-backup"), backup.tone);
     setText("link-client", tunnel.client_version || "—");
-    setText("link-report", ageText(tunnel.client_last_report_age_s));
-    setText("link-foot", tunnel.verdict || tunnel.intranet || "等待隧道状态");
+    setText("link-report", tunnel.client_last_report_age_s === null || tunnel.client_last_report_age_s === undefined ? "—" : ageText(tunnel.client_last_report_age_s));
+    const tunnelUptime = parseTunnelUptime(tunnel.uptime_24h);
+    setText("link-uptime", tunnelUptime === null ? "—" : `${tunnelUptime.toFixed(1)}%`);
+    const uptimeNode = $("link-uptime");
+    if (uptimeNode) uptimeNode.title = tunnel.uptime_24h || "";
+    const verdict = tunnel.intranet || tunnel.verdict || "等待隧道状态";
+    setText("link-foot", verdict);
+    const foot = $("link-foot");
+    if (foot) foot.title = [tunnel.verdict, tunnel.intranet, tunnel.checked_at].filter(Boolean).join(" · ");
 
-    const certDays = caddy.cert_days;
-    setText("security-cert", typeof certDays === "number" ? `${certDays.toFixed(1)} 天` : "—");
+    const caddyState = caddy.status === "up" ? "up" : caddy.status === "degraded" ? "degraded" : "down";
+    setStatusChip($("security-state"), caddyState, caddyState === "up" ? "正常" : caddyState === "degraded" ? "注意" : "异常");
+    const certDays = num(caddy.cert_days);
+    const certTone = certDays === null ? "neutral" : certDays < 2 ? "danger" : certDays < 4 ? "warning" : "success";
+    setText("security-cert", certDays === null ? "—" : certDays.toFixed(1));
+    setText("security-cert-note", caddy.cert_not_after ? `至 ${formatCertDate(caddy.cert_not_after)}` : "证书信息不可用");
+    setGauge($("gauge-cert"), certDays === null ? 0 : certDays >= 7 ? 100 : (certDays / 7) * 100, certTone, `证书剩余 ${certDays === null ? "未知" : certDays.toFixed(1) + " 天"}`);
     setText("security-tls", caddy.tls || "—");
     const h3 = caddy.h3_listener ? (caddy.alt_svc ? "已启用" : "监听中") : "未启用";
     setText("security-h3", h3);
+    setMetricTone($("security-h3"), caddy.h3_listener ? "success" : "warning");
     setText("security-caddy", caddy.version || "—");
-    setChip($("security-state"), caddy.status || "unknown", caddy.status === "up" ? "正常" : caddy.status === "degraded" ? "注意" : "异常");
     setText(
       "security-foot",
-      caddy.cert_not_after ? `证书到期 ${caddy.cert_not_after}${caddy.alt_svc ? ` · ${caddy.alt_svc}` : ""}` : "TLS 探测失败",
+      caddy.cert_not_after
+        ? `${formatCertDate(caddy.cert_not_after)} · ${caddy.cipher || "—"} · ${num(caddy.probe_ms) === null ? "—" : num(caddy.probe_ms).toFixed(1) + " ms"}`
+        : caddy.error || "TLS 探测失败",
     );
-
-    const warnings = Array.isArray(data.warnings) ? data.warnings : [];
-    const box = $("warnings");
-    const list = $("warning-list");
-    setText("warning-count", String(warnings.length));
-    list.replaceChildren(...warnings.map((item) => {
-      const li = document.createElement("li");
-      li.textContent = item;
-      return li;
-    }));
-    box.hidden = warnings.length === 0;
   }
 
-  function render(data) {
+  /* ------------------------------ status render ------------------------------ */
+
+  function updateDocumentTitle() {
+    const summary = latest?.summary || {};
+    const down = num(summary.down) || 0;
+    const degraded = num(summary.degraded) || 0;
+    const prefix = down > 0 ? `(${down}) ` : degraded > 0 ? `(${degraded}) ` : "";
+    document.title = `${prefix}Araea · 服务台`;
+  }
+
+  function announce(message) {
+    const node = $("service-announcer");
+    if (!node || message === lastAnnouncement) return;
+    lastAnnouncement = message;
+    node.textContent = message;
+  }
+
+  function render(data, { cached = false } = {}) {
     latest = data;
+    if (!cached) latestFetchedAt = Date.now();
     const services = Array.isArray(data.services) ? data.services : [];
+    renderOverview(data, { cached });
+    renderAlerts(data.warnings);
     renderServices(services);
-    renderSummary(data);
     renderPanels(data);
-    setText("last-updated", `更新 ${fmtTime.format(new Date())}`);
+
     const edge = data.edge || {};
-    setText("edge-version", edge.version ? `v${edge.version}` : "—");
+    const version = edge.version ? String(edge.version) : "";
+    setText("edge-version", version ? `v${version.replace(/^v/i, "")}` : "—");
     setText("hostname", edge.host || "—");
-    document.body.dataset.connected = "true";
+
+    const summary = data.summary || {};
+    const warningKey = Array.isArray(data.warnings) ? data.warnings.join("|") : "";
+    const stateKey = `${overallState(summary, num(summary.total) ?? services.length)}|${summary.up || 0}|${summary.degraded || 0}|${summary.down || 0}|${summary.unknown || 0}|${warningKey}`;
+    if (stateKey !== lastStateKey) {
+      lastStateKey = stateKey;
+      const bits = [];
+      if (num(summary.up)) bits.push(`${summary.up} 在线`);
+      if (num(summary.degraded)) bits.push(`${summary.degraded} 降级`);
+      if (num(summary.down)) bits.push(`${summary.down} 离线`);
+      if (num(summary.unknown)) bits.push(`${summary.unknown} 未知`);
+      if (bits.length) announce(`状态更新：${bits.join("，")}`);
+    }
+
+    updateDocumentTitle();
+    document.body.dataset.connection = cached ? "cached" : "online";
+    const liveChip = $("live-chip");
+    if (liveChip) liveChip.dataset.loading = cached ? "true" : "false";
+    if (!cached) lastFetch = Date.now();
   }
 
-  function fail(reason) {
-    const chip = $("overall");
-    setChip(chip, "down", "读取失败");
-    const meta = $("summary-meta");
-    meta.textContent = latest
-      ? `无法读取最新状态（${reason}），以下为上次结果`
-      : `无法读取 status.json（${reason}）`;
-    const pulse = $("pulse");
-    pulse.style.setProperty("--pulse-color", "var(--bad)");
-    pulse.style.visibility = latest ? "visible" : "hidden";
+  /* ------------------------------ fetch lifecycle ------------------------------ */
+
+  function setBusy(busy) {
+    loading = busy;
+    const button = $("refresh");
+    if (button) {
+      button.classList.toggle("is-busy", busy);
+      button.setAttribute("aria-busy", busy ? "true" : "false");
+    }
+    const liveChip = $("live-chip");
+    if (liveChip) liveChip.dataset.loading = busy ? "true" : "false";
+  }
+
+  function setOfflineUI() {
+    const net = $("net-state");
+    if (net) net.hidden = false;
+    document.body.dataset.connection = "offline";
+    const liveChip = $("live-chip");
+    if (liveChip) liveChip.dataset.loading = "false";
+    const summary = latest?.summary || {};
+    const total = num(summary.total) ?? 0;
+    const state = latest ? overallState(summary, total) : "down";
+    setStatusChip($("overall"), latest ? "degraded" : "down", latest ? "连接中断" : "读取失败");
+    setLiveChip("离线", "danger");
+    if (latest) {
+      const age = statusAge(latest);
+      setText(
+        "summary-meta",
+        `无法读取最新状态（离线）${age === null ? "" : ` · 显示 ${shortAge(age)}前的数据`}`,
+      );
+    } else {
+      setText("summary-meta", "无法读取 status.json（离线）");
+    }
+    const overview = $("overview");
+    if (overview) overview.dataset.state = state === "down" ? "down" : "degraded";
+  }
+
+  function fail(error) {
+    const reason = error?.name === "AbortError"
+      ? "超时"
+      : error instanceof TypeError
+        ? "网络错误"
+        : error?.message || "网络错误";
+    document.body.dataset.connection = "offline";
+    const liveChip = $("live-chip");
+    if (liveChip) liveChip.dataset.loading = "false";
+    setLiveChip("更新失败", "danger");
+
+    if (latest) {
+      setStatusChip($("overall"), "degraded", "连接中断");
+      const overview = $("overview");
+      if (overview) overview.dataset.state = "degraded";
+      const age = statusAge(latest);
+      setText(
+        "summary-meta",
+        `无法读取最新状态（${reason}）${age === null ? "" : ` · 显示 ${shortAge(age)}前的数据`}`,
+      );
+      document.title = "! Araea · 服务台";
+      announce(`状态更新失败：${reason}`);
+      return;
+    }
+
+    setStatusChip($("overall"), "down", "读取失败");
+    setText("summary-meta", `无法读取 status.json（${reason}）`);
+    clearSkeletons();
+    setText("up-count", "—");
+    setText("total-count", "—");
+    setText("service-count", "—");
+    const overview = $("overview");
+    if (overview) overview.dataset.state = "down";
+    const placeholder = $("list-placeholder");
+    if (placeholder) {
+      placeholder.textContent = `无法读取 status.json（${reason}）`;
+      placeholder.hidden = false;
+    }
+    const list = $("service-list");
+    if (list) list.hidden = false;
+    const empty = $("list-empty");
+    if (empty) empty.hidden = true;
+    document.title = "! Araea · 服务台";
+    announce(`无法读取状态：${reason}`);
   }
 
   async function refresh() {
     if (loading) return;
-    loading = true;
-    const button = $("refresh");
-    button?.classList.add("is-busy");
+    if (navigator.onLine === false) {
+      setOfflineUI();
+      return;
+    }
+    setBusy(true);
+    if (!latest) setLiveChip("读取中", "neutral");
+
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
+    const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
     try {
-      const response = await fetch(`${STATUS_URL}?t=${Date.now()}`, {
-        cache: "no-store",
+      const response = await fetch(STATUS_URL, {
+        cache: "no-cache",
+        credentials: "same-origin",
         signal: controller.signal,
         headers: { Accept: "application/json" },
       });
+      if (response.status === 304 && latest) {
+        latestFetchedAt = Date.now();
+        render(latest, { cached: false });
+        return;
+      }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
-      render(data);
-      lastFetch = Date.now();
+      if (!validPayload(data)) throw new Error("状态数据格式异常");
+      latestFetchedAt = Date.now();
+      writeCache(data, latestFetchedAt);
+      render(data, { cached: false });
+      const net = $("net-state");
+      if (net) net.hidden = true;
     } catch (error) {
-      fail(error.name === "AbortError" ? "超时" : error.message);
+      fail(error);
     } finally {
-      clearTimeout(timer);
-      loading = false;
-      button?.classList.remove("is-busy");
+      clearTimeout(timeout);
+      setBusy(false);
+      const liveChip = $("live-chip");
+      if (liveChip) liveChip.dataset.loading = "false";
     }
   }
 
-  function schedule() {
+  /* ------------------------------ events ------------------------------ */
+
+  function focusSearch() {
+    const search = $("service-search");
+    if (!search) return;
+    search.focus();
+    search.select();
+  }
+
+  function clearFilters() {
+    filter = "all";
+    query = "";
+    const search = $("service-search");
+    if (search) search.value = "";
+    applyFilters();
+  }
+
+  function onKeydown(event) {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target;
+    const editable = target instanceof Element && target.closest("input, textarea, select, [contenteditable='true']");
+    if (event.key === "/" && !editable) {
+      event.preventDefault();
+      focusSearch();
+      return;
+    }
+    if (event.key === "r" && !editable) {
+      event.preventDefault();
+      refresh();
+      return;
+    }
+    if (event.key === "Escape" && target === $("service-search")) {
+      const search = $("service-search");
+      if (search.value) {
+        search.value = "";
+        query = "";
+        applyFilters();
+      } else {
+        search.blur();
+      }
+    }
+  }
+
+  function init() {
+    applyTheme(storedTheme() || systemTheme());
+    tickClock();
+    window.setInterval(tickClock, 1000);
+
+    $("theme")?.addEventListener("click", toggleTheme);
+    $("refresh")?.addEventListener("click", refresh);
+    $("clear-filter")?.addEventListener("click", () => {
+      clearFilters();
+      focusSearch();
+    });
+
+    const search = $("service-search");
+    if (search) {
+      const onSearch = () => {
+        query = search.value.trim().toLocaleLowerCase("zh-CN");
+        applyFilters();
+      };
+      search.addEventListener("input", onSearch);
+      search.addEventListener("search", onSearch);
+    }
+
+    document.querySelectorAll(".filter").forEach((button) => {
+      button.addEventListener("click", () => {
+        filter = button.dataset.filter || "all";
+        applyFilters();
+      });
+    });
+
+    document.addEventListener("keydown", onKeydown);
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && Date.now() - lastFetch > REFRESH_MS) refresh();
+    });
+    window.addEventListener("online", () => {
+      const net = $("net-state");
+      if (net) net.hidden = true;
+      refresh();
+    });
+    window.addEventListener("offline", setOfflineUI);
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) refresh();
+    });
+
+    const themeMedia = window.matchMedia("(prefers-color-scheme: light)");
+    const onSchemeChange = () => {
+      if (!storedTheme()) applyTheme(systemTheme());
+    };
+    if (themeMedia.addEventListener) themeMedia.addEventListener("change", onSchemeChange);
+    else themeMedia.addListener(onSchemeChange);
+
+    clearLegacyChxShell();
+    const cached = readCache();
+    if (cached) {
+      latest = cached.data;
+      latestFetchedAt = cached.fetchedAt || 0;
+      render(cached.data, { cached: true });
+    } else {
+      setLiveChip("读取中", "neutral");
+      renderSkeletons();
+    }
+
+    refresh();
     window.setInterval(() => {
-      if (document.visibilityState === "visible") refresh();
+      if (document.visibilityState === "visible" && navigator.onLine !== false) refresh();
     }, REFRESH_MS);
   }
 
   function clearLegacyChxShell() {
     if (!("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.getRegistrations().then((regs) => {
-      for (const reg of regs) {
-        const script = reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || "";
-        if (new URL(reg.scope).pathname === "/" && script.endsWith("/sw.js")) {
-          reg.unregister().catch(() => {});
-        }
-      }
-    }).catch(() => {});
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((registrations) => {
+        registrations.forEach((registration) => {
+          const script = registration.active?.scriptURL || registration.waiting?.scriptURL || registration.installing?.scriptURL || "";
+          if (new URL(registration.scope).pathname === "/" && script.endsWith("/sw.js")) {
+            registration.unregister().catch(() => {});
+          }
+        });
+      })
+      .catch(() => {});
     if ("caches" in window) {
-      caches.keys()
+      caches
+        .keys()
         .then((keys) => Promise.all(keys.filter((key) => key.startsWith("chx-cockpit-shell-")).map((key) => caches.delete(key))))
         .catch(() => {});
     }
-  }
-
-  function init() {
-    clearLegacyChxShell();
-    applyTheme(preferredTheme());
-    tickClock();
-    window.setInterval(tickClock, 1000);
-    $("theme")?.addEventListener("click", toggleTheme);
-    $("refresh")?.addEventListener("click", refresh);
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && Date.now() - lastFetch > REFRESH_MS) refresh();
-    });
-    window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
-      if (!localStorage.getItem("edge-theme")) applyTheme(preferredTheme());
-    });
-    refresh();
-    schedule();
   }
 
   if (document.readyState === "loading") {

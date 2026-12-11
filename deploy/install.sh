@@ -26,6 +26,30 @@ die() { echo "edge install: $*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "需要 root"
 
+# The hub boot script is inline in <head>. Its CSP hash and the asset
+# placeholders are part of the release contract; catch drift before staging.
+python3 - "$self" <<'PY'
+import base64
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1])
+html = (root / "hub/index.html").read_text(encoding="utf-8")
+route = (root / "routes/10-hub.caddy").read_text(encoding="utf-8")
+scripts = [body for body in re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", html, re.S) if body.strip()]
+if not scripts:
+    raise SystemExit("hub: index.html has no inline boot script")
+for body in scripts:
+    digest = base64.b64encode(hashlib.sha256(body.encode("utf-8")).digest()).decode("ascii")
+    if f"sha256-{digest}" not in route:
+        raise SystemExit(f"hub: CSP hash drift; add sha256-{digest} to routes/10-hub.caddy")
+if "__CSS_HASH__" not in html or "__JS_HASH__" not in html:
+    raise SystemExit("hub: missing __CSS_HASH__/__JS_HASH__ placeholders")
+print("hub: CSP hash and asset placeholders verified")
+PY
+
 # ---------------------------------------------------------------- env + token
 
 if [ -z "$PUBLIC_IP" ] && [ -f "$EDGE_ENV" ]; then
@@ -152,6 +176,15 @@ done
 install -m 0644 "$stage/apps/.edge-managed" /etc/caddy/apps/.edge-managed
 
 cp -a "$self/hub/." /var/www/hub/
+css_hash=$(sha256sum "$self/hub/styles.css" | cut -c1-12)
+js_hash=$(sha256sum "$self/hub/app.js" | cut -c1-12)
+hub_index=/var/www/hub/.index.$$
+sed -e "s/__CSS_HASH__/$css_hash/g" -e "s/__JS_HASH__/$js_hash/g" "$self/hub/index.html" >"$hub_index"
+chmod 0644 "$hub_index"
+mv -f "$hub_index" /var/www/hub/index.html
+if grep -q '__CSS_HASH__\|__JS_HASH__' /var/www/hub/index.html; then
+	die "hub: asset hash injection failed"
+fi
 find /var/www/hub -type f -exec chmod 0644 {} +
 find /var/www/hub -type d -exec chmod 0755 {} +
 

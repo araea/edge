@@ -1,21 +1,37 @@
-<!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<!DOCTYPE html>
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0f1214">
+  <meta name="theme-color" content="#0a0f10">
   <meta name="description" content="Araea 服务台：个人云服务目录、链路与运行状态。">
+  <meta name="robots" content="noindex, nofollow">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Araea 服务台">
   <title>Araea · 服务台</title>
-  <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="./icon-180.png">
+  <link rel="icon" href="./icon.svg?v=__CSS_HASH__" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon-180.png?v=__CSS_HASH__">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./styles.css">
-  <script src="./app.js" defer></script>
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("edge-theme");
+        const theme = saved === "light" || saved === "dark"
+          ? saved
+          : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.dataset.theme = theme;
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.content = theme === "light" ? "#f2f6f3" : "#0a0f10";
+      } catch {
+        document.documentElement.dataset.theme = "dark";
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css?v=__CSS_HASH__">
+  <script src="./app.js?v=__JS_HASH__" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -23,19 +39,21 @@
   <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="mark-gradient" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#a7f3e4"/>
-        <stop offset="1" stop-color="#2dd4bf"/>
+        <stop offset="0" stop-color="#b8fff2"/>
+        <stop offset="1" stop-color="#46cdb9"/>
       </linearGradient>
     </defs>
     <symbol id="i-mark" viewBox="0 0 32 32">
       <path d="M7 25 16 5l9 20" fill="none" stroke="url(#mark-gradient)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M11.5 18.5h9" fill="none" stroke="url(#mark-gradient)" stroke-width="2.6" stroke-linecap="round"/>
-      <circle cx="16" cy="25" r="1.8" fill="#a7f3e4"/>
+      <circle cx="16" cy="25" r="1.8" fill="#b8fff2"/>
     </symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.7v2.1M12 19.2v2.1M2.7 12h2.1M19.2 12h2.1M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M18.6 5.4l-1.5 1.5M6.9 17.1l-1.5 1.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5 8.6 8.6 0 1 0 20.5 14.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.5 15.5 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-hub" viewBox="0 0 24 24"><path d="M4 5.5h6v6H4zM14 5.5h6v6h-6zM4 15.5h6v3H4zM14 15.5h6v3h-6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 8.5h4M10 17h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
     <symbol id="i-chx" viewBox="0 0 24 24"><path d="M4 18V7l4-2v13M8 18V5l4 2v11M12 18V7l4-2v13M16 18V5l4 2v11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 19.5h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-yuantian" viewBox="0 0 24 24"><path d="M5 5h14v4H5zM5 11h9v4H5zM5 17h14v2H5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="18" cy="13" r="1.4" fill="currentColor"/></symbol>
@@ -45,125 +63,229 @@
     <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M9.5 14.5 14.5 9.5M8 16l-1.4 1.4a3.5 3.5 0 0 1-5-5L4.6 9.4M16 8l1.4-1.4a3.5 3.5 0 0 1 5 5L19.4 14.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.3-2.7 7.4-7 9-4.3-1.6-7-4.7-7-9V6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 21 20H3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9.5v5M12 17.5v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   </svg>
 
-  <header class="topbar">
-    <a class="brand" href="./" aria-label="Araea 服务台首页">
-      <span class="brand-mark"><svg aria-hidden="true"><use href="#i-mark"/></svg></span>
-      <span class="brand-text"><strong>Araea</strong><span>服务台</span></span>
-    </a>
-    <div class="top-actions">
-      <span class="clock" id="clock" aria-hidden="true">--:--</span>
-      <button class="icon-button" id="refresh" type="button" aria-label="刷新状态" title="刷新状态">
-        <svg aria-hidden="true"><use href="#i-refresh"/></svg>
-      </button>
-      <button class="icon-button" id="theme" type="button" aria-label="切换明暗主题" title="切换明暗主题">
-        <svg aria-hidden="true"><use href="#i-sun"/></svg>
-      </button>
+  <header class="app-bar">
+    <div class="app-bar-inner">
+      <a class="brand" href="./" aria-label="Araea 服务台首页">
+        <span class="brand-mark"><svg aria-hidden="true"><use href="#i-mark"/></svg></span>
+        <span class="brand-text"><strong>Araea</strong><span>服务台</span></span>
+      </a>
+      <div class="app-actions">
+        <span class="net-chip" id="net-state" data-tone="danger" hidden>离线</span>
+        <span class="live-chip" id="live-chip" data-tone="neutral">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="live-chip-text">读取中</span>
+        </span>
+        <span class="clock" id="clock" aria-hidden="true">--:--:--</span>
+        <button class="icon-button" id="refresh" type="button" aria-label="刷新状态" title="刷新状态" aria-keyshortcuts="r">
+          <svg aria-hidden="true"><use href="#i-refresh"/></svg>
+        </button>
+        <button class="icon-button" id="theme" type="button" aria-label="切换明暗主题" title="切换明暗主题">
+          <svg aria-hidden="true"><use href="#i-sun"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
   <main id="main">
-    <section class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>PERSONAL CLOUD · 阿里云 ECS</p>
-        <h1>一处入口，<br><em>看清所有服务。</em></h1>
-        <p class="lede">CHX 总装、远天排序台与仓库转接链路都在这里。状态每 30 秒采集，页面每 15 秒刷新。</p>
-        <div class="hero-actions">
-          <a class="button primary" href="#services">浏览服务 <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-          <a class="button ghost" href="https://github.com/araea/edge" target="_blank" rel="noreferrer">Edge 仓库</a>
+    <section class="overview reveal" id="overview" aria-labelledby="page-title" data-state="unknown">
+      <div class="overview-head">
+        <div class="overview-copy">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>PERSONAL CLOUD <span class="eyebrow-sep" aria-hidden="true">/</span> 阿里云 ECS</p>
+          <div class="title-line">
+            <h1 id="page-title">服务台</h1>
+            <span class="status-chip" id="overall" data-state="unknown">读取中</span>
+          </div>
+          <p class="lede">一处入口，看清 CHX、远天与仓库链路的实时状态。</p>
+          <p class="meta-line" id="summary-meta">正在读取 status.json…</p>
+        </div>
+        <div class="score">
+          <div class="score-number"><span id="up-count">—</span><span class="score-slash" aria-hidden="true">/</span><span id="total-count">—</span></div>
+          <span class="score-label">在线服务</span>
+          <div class="score-track" id="score-track" aria-hidden="true"></div>
         </div>
       </div>
-      <div class="hero-status" aria-live="polite">
-        <div class="hero-status-top"><span>整体状态</span><span class="chip" id="overall">读取中</span></div>
-        <div class="hero-number"><span id="up-count">—</span><span class="hero-slash">/</span><span id="total-count">—</span><small>在线</small></div>
-        <p id="summary-meta">正在读取 <code>status.json</code>…</p>
-        <div class="hero-pulse" id="pulse" aria-hidden="true"></div>
-        <div class="hero-foot"><span id="last-updated">—</span><span id="generated">—</span></div>
+      <dl class="overview-stats">
+        <div class="stat" id="stat-availability-item">
+          <dt>24h 可用率</dt>
+          <dd><span id="stat-availability">—</span><small class="stat-note" id="stat-availability-note">等待采集</small></dd>
+        </div>
+        <div class="stat" id="stat-latency-item">
+          <dt>平均延迟</dt>
+          <dd><span id="stat-latency">—</span><small class="stat-note" id="stat-latency-note">回环探测</small></dd>
+        </div>
+        <div class="stat" id="stat-tunnel-item">
+          <dt>主隧道</dt>
+          <dd><span id="stat-tunnel">—</span><small class="stat-note" id="stat-tunnel-note">等待状态</small></dd>
+        </div>
+        <div class="stat" id="stat-cert-item">
+          <dt>证书</dt>
+          <dd><span id="stat-cert">—</span><small class="stat-note" id="stat-cert-note">等待探测</small></dd>
+        </div>
+      </dl>
+      <div class="overview-foot">
+        <span id="last-updated">尚未更新</span>
+        <span id="generated">—</span>
+        <span class="cadence">每 30 秒采集</span>
       </div>
     </section>
 
-    <section class="section" id="services" aria-labelledby="services-title">
-      <div class="section-head">
-        <div><p class="kicker">SERVICES</p><h2 id="services-title">服务</h2></div>
-        <p class="section-note">点击卡片打开；延迟为本次回环探测。</p>
+    <noscript>
+      <p class="noscript">此页面需要 JavaScript 展示实时状态；可直接读取 <a href="./status.json">status.json</a>。</p>
+    </noscript>
+
+    <section class="alerts reveal" id="alerts" hidden aria-labelledby="alerts-title">
+      <span class="alerts-icon" aria-hidden="true"><svg><use href="#i-alert"/></svg></span>
+      <div class="alerts-body">
+        <div class="alerts-head"><h2 id="alerts-title">需要注意</h2><span class="count" id="warning-count">0</span></div>
+        <ul id="warning-list"></ul>
       </div>
-      <div class="grid" id="service-grid"></div>
     </section>
 
-    <section class="section" aria-labelledby="infra-title">
+    <section class="section services reveal" id="services" aria-labelledby="services-title">
       <div class="section-head">
-        <div><p class="kicker">INFRASTRUCTURE</p><h2 id="infra-title">运行底座</h2></div>
+        <div class="section-title">
+          <p class="kicker">SERVICES</p>
+          <h2 id="services-title">服务 <span class="count" id="service-count">—</span></h2>
+        </div>
+        <p class="section-note">延迟为本次回环探测 · 可用率按小时聚合</p>
+      </div>
+
+      <div class="toolbar">
+        <div class="search">
+          <label class="sr-only" for="service-search">搜索服务</label>
+          <svg aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="service-search" type="search" placeholder="搜索服务 / 路径 / 版本" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-keyshortcuts="/" aria-controls="service-list">
+          <kbd aria-hidden="true">/</kbd>
+        </div>
+        <div class="filters" role="group" aria-label="按状态筛选">
+          <button class="filter" type="button" data-filter="all" aria-pressed="true">全部 <span>—</span></button>
+          <button class="filter" type="button" data-filter="up" aria-pressed="false">在线 <span>—</span></button>
+          <button class="filter" type="button" data-filter="attention" aria-pressed="false">注意 <span>—</span></button>
+          <button class="filter" type="button" data-filter="down" aria-pressed="false">离线 <span>—</span></button>
+        </div>
+      </div>
+
+      <ul class="service-list" id="service-list">
+        <li class="list-placeholder" id="list-placeholder">正在读取服务状态…</li>
+      </ul>
+      <div class="list-empty" id="list-empty" hidden>
+        <p>没有匹配的服务。</p>
+        <button class="text-button" id="clear-filter" type="button">清除筛选</button>
+      </div>
+      <p class="sr-only" id="service-announcer" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="section infra reveal" id="infra" aria-labelledby="infra-title">
+      <div class="section-head">
+        <div class="section-title">
+          <p class="kicker">INFRASTRUCTURE</p>
+          <h2 id="infra-title">运行底座</h2>
+        </div>
         <p class="section-note">Caddy 边缘、回源链路与主机资源。</p>
       </div>
+
       <div class="panels">
-        <article class="panel">
-          <div class="panel-head"><span class="panel-icon"><svg aria-hidden="true"><use href="#i-cpu"/></svg></span><h3>系统</h3><span class="panel-tag" id="system-host">—</span></div>
-          <div class="panel-body">
-            <div class="metric-row"><span>负载</span><b id="system-load">—</b></div>
-            <div class="meter" aria-hidden="true"><span id="system-load-bar"></span></div>
-            <div class="metric-row"><span>内存</span><b id="system-mem">—</b></div>
-            <div class="meter" aria-hidden="true"><span id="system-mem-bar"></span></div>
-            <div class="metric-row"><span>磁盘</span><b id="system-disk">—</b></div>
-            <div class="meter" aria-hidden="true"><span id="system-disk-bar"></span></div>
-            <p class="panel-foot" id="system-foot">—</p>
+        <article class="panel" aria-labelledby="system-title">
+          <div class="panel-head">
+            <span class="panel-icon"><svg aria-hidden="true"><use href="#i-cpu"/></svg></span>
+            <h3 id="system-title">系统</h3>
+            <span class="panel-tag" id="system-host">—</span>
           </div>
+          <div class="gauges">
+            <div class="gauge-block">
+              <div class="gauge" id="gauge-load" role="img" aria-label="负载">
+                <span id="system-load-value">—</span>
+              </div>
+              <div class="gauge-label"><strong>负载</strong><span id="system-load-note">—</span></div>
+            </div>
+            <div class="gauge-block">
+              <div class="gauge" id="gauge-mem" role="img" aria-label="内存使用率">
+                <span id="system-mem-value">—</span>
+              </div>
+              <div class="gauge-label"><strong>内存</strong><span id="system-mem-note">—</span></div>
+            </div>
+            <div class="gauge-block">
+              <div class="gauge" id="gauge-disk" role="img" aria-label="磁盘使用率">
+                <span id="system-disk-value">—</span>
+              </div>
+              <div class="gauge-label"><strong>磁盘</strong><span id="system-disk-note">—</span></div>
+            </div>
+          </div>
+          <p class="panel-foot" id="system-foot">—</p>
         </article>
 
-        <article class="panel">
-          <div class="panel-head"><span class="panel-icon"><svg aria-hidden="true"><use href="#i-link"/></svg></span><h3>链路</h3><span class="panel-tag" id="link-state">—</span></div>
-          <div class="panel-body">
-            <div class="metric-row"><span>主隧道</span><b id="link-primary">—</b></div>
-            <div class="metric-row"><span>备用转出站</span><b id="link-backup">—</b></div>
-            <div class="metric-row"><span>客户端</span><b id="link-client">—</b></div>
-            <div class="metric-row"><span>最后上报</span><b id="link-report">—</b></div>
-            <p class="panel-foot" id="link-foot">—</p>
+        <article class="panel" aria-labelledby="link-title">
+          <div class="panel-head">
+            <span class="panel-icon"><svg aria-hidden="true"><use href="#i-link"/></svg></span>
+            <h3 id="link-title">链路</h3>
+            <span class="status-chip" id="link-state" data-state="unknown">—</span>
           </div>
+          <dl class="metric-list">
+            <div class="metric-row"><dt>主隧道</dt><dd id="link-primary">—</dd></div>
+            <div class="metric-row"><dt>备用出站</dt><dd id="link-backup">—</dd></div>
+            <div class="metric-row"><dt>客户端</dt><dd id="link-client">—</dd></div>
+            <div class="metric-row"><dt>最后上报</dt><dd id="link-report">—</dd></div>
+            <div class="metric-row"><dt>24h 可用率</dt><dd id="link-uptime">—</dd></div>
+          </dl>
+          <p class="panel-foot" id="link-foot">—</p>
         </article>
 
-        <article class="panel">
-          <div class="panel-head"><span class="panel-icon"><svg aria-hidden="true"><use href="#i-shield"/></svg></span><h3>安全</h3><span class="panel-tag" id="security-state">—</span></div>
-          <div class="panel-body">
-            <div class="metric-row"><span>证书到期</span><b id="security-cert">—</b></div>
-            <div class="metric-row"><span>TLS</span><b id="security-tls">—</b></div>
-            <div class="metric-row"><span>HTTP/3</span><b id="security-h3">—</b></div>
-            <div class="metric-row"><span>Caddy</span><b id="security-caddy">—</b></div>
-            <p class="panel-foot" id="security-foot">—</p>
+        <article class="panel" aria-labelledby="security-title">
+          <div class="panel-head">
+            <span class="panel-icon"><svg aria-hidden="true"><use href="#i-shield"/></svg></span>
+            <h3 id="security-title">安全</h3>
+            <span class="status-chip" id="security-state" data-state="unknown">—</span>
           </div>
+          <div class="security-top">
+            <div class="gauge gauge-small" id="gauge-cert" role="img" aria-label="证书剩余天数">
+              <span id="security-cert">—</span>
+            </div>
+            <div class="security-cert-copy">
+              <strong>证书剩余</strong>
+              <span id="security-cert-note">—</span>
+            </div>
+          </div>
+          <dl class="metric-list">
+            <div class="metric-row"><dt>TLS</dt><dd id="security-tls">—</dd></div>
+            <div class="metric-row"><dt>HTTP/3</dt><dd id="security-h3">—</dd></div>
+            <div class="metric-row"><dt>Caddy</dt><dd id="security-caddy">—</dd></div>
+          </dl>
+          <p class="panel-foot" id="security-foot">—</p>
         </article>
       </div>
-    </section>
-
-    <section class="warnings" id="warnings" hidden aria-live="polite">
-      <div class="warnings-head"><h2>需要注意</h2><span id="warning-count">0</span></div>
-      <ul id="warning-list"></ul>
     </section>
   </main>
 
   <footer class="footer">
-    <p><strong>Araea Edge</strong> <span id="edge-version">—</span> · <span id="hostname">—</span> · 状态每 30 秒采集</p>
+    <p><strong>Araea Edge</strong> <span id="edge-version">—</span><span class="footer-sep" aria-hidden="true">·</span><span id="hostname">—</span><span class="footer-sep" aria-hidden="true">·</span><a href="./status.json">status.json</a></p>
     <p><a href="https://github.com/araea/edge" target="_blank" rel="noreferrer">GitHub</a><span aria-hidden="true">·</span><a href="https://github.com/araea/chx-cockpit" target="_blank" rel="noreferrer">CHX</a><span aria-hidden="true">·</span><a href="https://github.com/araea/yuantian" target="_blank" rel="noreferrer">远天</a></p>
   </footer>
 
   <template id="service-template">
-    <article class="service-card">
-      <div class="service-head">
+    <li class="service-row">
+      <a class="service-link" href="#">
         <span class="service-icon"><svg aria-hidden="true"><use/></svg></span>
-        <span class="status-pill"><i aria-hidden="true"></i><span></span></span>
-      </div>
-      <h3 class="service-name"></h3>
-      <p class="service-desc"></p>
-      <div class="service-meta">
-        <span class="metric"><b class="service-latency">—</b><small>延迟</small></span>
-        <span class="metric"><b class="service-uptime">—</b><small>24h</small></span>
-        <span class="metric"><b class="service-version">—</b><small>版本</small></span>
-      </div>
-      <div class="uptime-bars" aria-hidden="true"></div>
-      <div class="service-foot">
-        <span class="service-detail"></span>
-        <a class="service-open" href="#">打开 <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      </div>
-    </article>
+        <span class="service-main">
+          <span class="service-name-line"><span class="service-name"></span><span class="service-path"></span></span>
+          <span class="service-desc"></span>
+          <span class="service-detail" hidden></span>
+        </span>
+        <span class="service-state">
+          <span class="status-pill"><i aria-hidden="true"></i><span></span></span>
+          <span class="service-unit"></span>
+        </span>
+        <span class="service-metrics">
+          <span class="service-metric service-latency"><b>—</b><small>延迟</small></span>
+          <span class="service-metric service-uptime"><b>—</b><small>24h</small></span>
+          <span class="service-metric service-version"><b>—</b><small>版本</small></span>
+        </span>
+        <span class="uptime-strip" aria-hidden="true"></span>
+        <span class="service-action"><span class="service-action-text">打开</span><svg aria-hidden="true"><use href="#i-chevron"/></svg></span>
+      </a>
+    </li>
   </template>
 </body>
 </html>

@@ -7,7 +7,11 @@ versioned directory of tiny route files, a service directory at `/`, a
 30-second health collector and a daily consistent backup. No extra daemon: the
 hub is static, and the collector is a systemd timer.
 
-![Araea Edge service hub](docs/hub-dark.png)
+![Araea Edge service hub — dark](docs/hub-dark.png)
+
+The same token system serves the light theme and the 390 px mobile layout:
+
+![Araea Edge service hub — light](docs/hub-light.png)
 
 ```
 Internet
@@ -67,7 +71,7 @@ bottleneck. This work targets the operational ceiling, not micro-benchmarks.
 Caddyfile                 global options + main vhost + imports
 routes/                   public path routes, imported in lexical order
 apps/                     extra site blocks: 8443 relay, loopback update mirror
-hub/                      static service directory (no app process)
+hub/                      static service directory (M3 Expressive, no app process)
 lib/edge/                 stdlib-only status/backup/CLI code
 services/builtin.json     built-in service registry
 systemd/                  edge-status + edge-backup timers
@@ -105,8 +109,10 @@ The uploader:
 1. `git archive`s only committed files to `/opt/edge/releases/<sha>`.
 2. Backs up the current Caddyfile/routes/apps/drop-in to
    `/var/backups/edge/config-<stamp>`.
-3. Validates the staged Caddyfile before touching production.
-4. Installs the hub, CLI, timers and Caddy drop-in; reloads Caddy.
+3. Verifies the hub's inline-script CSP hash and asset placeholders, then
+   validates the staged Caddyfile before touching production.
+4. Installs the hub with content-hash query strings, the CLI, timers and Caddy
+   drop-in; reloads Caddy.
 5. Checks `/`, `/chx/`, `/yuantian/livez` and the 8443 site; rolls Caddy back on
    failure.
 
@@ -175,6 +181,40 @@ source does not restart a healthy process.
 latency, availability, aggregate host resources (no hostname or kernel build),
 certificate days and tunnel state. Set `EDGE_HOST_LABEL` if you want a different
 label in the JSON. Detailed relay diagnostics stay on 8443 `/status?k=...`.
+
+Schema 2 adds `summary.availability_24h` (weighted by probes) and
+`summary.avg_latency_ms`, alongside the existing per-service `uptime_buckets`,
+`unit_active` and tunnel fields.
+
+## Hub design
+
+The hub is intentionally a static shell: no framework, no web font, no extra
+process, and no new dependency. It uses a small Material 3 Expressive token set
+(tonal surfaces, shape scale, emphasized motion), Apple HIG-sized controls
+(44 px icon buttons and service rows), and WCAG 2.2 AA contrast/focus/reflow
+rules. `axe-core` runs clean at desktop and mobile widths.
+
+- **Density without noise**: a four-cell overview, a single 84 px service list,
+  and three compact infrastructure panels. The warning banner is above the
+  service list. The 24h availability strip is colour + position; the percentage
+  is always present as text.
+- **Keyboard**: `/` focuses search, `r` refreshes, `Esc` clears. Filter chips
+  are real toggle buttons with live counts. Service rows are one link each;
+  private and API-only services are labelled rather than silently disabled.
+- **Resilience**: the last successful `status.json` is cached in
+  `localStorage` and painted before the network returns; stale, failed and
+  offline states are distinct. Skeleton rows reserve the list geometry so the
+  first load does not jump.
+- **First paint**: the saved theme is applied by a tiny inline script in
+  `<head>` before CSS (`script-src` hash, verified by the installer); the rest
+  of `app.js` is deferred. No layout-shifting font or image is loaded.
+- **Caching**: `index.html` is revalidated, `styles.css`/`app.js` are served
+  immutable under a content-hash `?v=` (injected at install), and
+  `status.json` is `no-cache` with ETag revalidation. `code`/`pre`/numbers use
+  tabular figures; there are no webfont downloads.
+- **Server fit**: still served by the same Caddy process and the same 30-second
+  `edge-status.timer`; the cache/CSP changes reduce bytes and handshakes without
+  adding a daemon or a build step on the server.
 
 ## Backups
 

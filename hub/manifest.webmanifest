@@ -7,8 +7,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0c0f11",
-  "theme_color": "#0f1214",
+  "background_color": "#0a0f10",
+  "theme_color": "#0a0f10",
   "icons": [
     {
       "src": "./icon-192.png",
@@ -22,5 +22,13 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
+  ],
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
   ]
 }

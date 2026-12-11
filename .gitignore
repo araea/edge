@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 hub/status.json
 .DS_Store
+
+# local preview / test assets
+.dev/

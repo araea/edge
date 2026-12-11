@@ -454,7 +454,7 @@ def tunnel_snapshot() -> dict[str, Any]:
     }
 
 
-def update_uptime(results: list[dict[str, Any]], now: float) -> None:
+def update_uptime(results: list[dict[str, Any]], now: float) -> tuple[int, int]:
     state_path = STATE_DIR / "uptime.json"
     state = load_json(state_path, {"hours": {}}) or {"hours": {}}
     hours = state.setdefault("hours", {})
@@ -473,6 +473,7 @@ def update_uptime(results: list[dict[str, Any]], now: float) -> None:
         if service.get("status") in ("up", "degraded"):
             bucket[0] += 1
 
+    aggregate_up = aggregate_total = 0
     for service in results:
         sid = service["id"]
         buckets: list[int | None] = []
@@ -487,7 +488,10 @@ def update_uptime(results: list[dict[str, Any]], now: float) -> None:
                 buckets.append(None)
         service["uptime_buckets"] = buckets
         service["uptime_24h"] = round(100 * total_up / total, 1) if total else None
+        aggregate_up += total_up
+        aggregate_total += total
     write_json(state_path, state, mode=0o600)
+    return aggregate_up, aggregate_total
 
 
 def handle_restarts(results: list[dict[str, Any]], now: float) -> None:
@@ -525,7 +529,7 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
     with ThreadPoolExecutor(max_workers=min(8, max(1, len(services)))) as pool:
         results = list(pool.map(probe_service, services))
 
-    update_uptime(results, now)
+    uptime_up, uptime_total = update_uptime(results, now)
     if restart:
         handle_restarts(results, now)
 
@@ -552,6 +556,7 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
     }
     system = system_snapshot()
     tunnel = tunnel_snapshot()
+    latencies = [item["latency_ms"] for item in results if isinstance(item.get("latency_ms"), (int, float))]
 
     counts = {"up": 0, "degraded": 0, "down": 0, "unknown": 0}
     warnings: list[str] = []
@@ -577,6 +582,7 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
         warnings.append("WMS 主备隧道都离线")
 
     status = {
+        "schema": 2,
         "ok": caddy.get("status") == "up" and counts.get("down", 0) == 0,
         "generated_at": int(now),
         "generated_at_iso": now_iso(now),
@@ -592,6 +598,8 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
             "degraded": counts.get("degraded", 0),
             "down": counts.get("down", 0),
             "unknown": counts.get("unknown", 0),
+            "availability_24h": round(100 * uptime_up / uptime_total, 1) if uptime_total else None,
+            "avg_latency_ms": round(sum(latencies) / len(latencies), 1) if latencies else None,
         },
         "services": results,
         "caddy": caddy,

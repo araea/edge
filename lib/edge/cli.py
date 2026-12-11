@@ -73,10 +73,13 @@ def reload_caddy() -> None:
 def summarize(status: dict[str, Any]) -> str:
     summary = status.get("summary", {})
     caddy = status.get("caddy", {})
+    availability = summary.get("availability_24h")
+    avg_latency = summary.get("avg_latency_ms")
     lines = [
         f"Edge {status.get('edge', {}).get('version', VERSION)} · {status.get('generated_at_iso', '')}",
         f"服务 {summary.get('up', 0)} 在线 / {summary.get('degraded', 0)} 降级 / {summary.get('down', 0)} 离线"
-        f"（共 {summary.get('total', 0)}）",
+        f"（共 {summary.get('total', 0)}） · 24h 可用率 {availability if availability is not None else '?'}%"
+        f" · 平均延迟 {avg_latency if avg_latency is not None else '?'} ms",
         f"Caddy {caddy.get('version') or '?'} · {caddy.get('status')} · TLS {caddy.get('tls') or '?'}"
         f" · 证书 {caddy.get('cert_days') if caddy.get('cert_days') is not None else '?'} 天"
         f" · HTTP/3 {'开' if caddy.get('h3_listener') else '关'}",
