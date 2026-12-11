@@ -200,13 +200,14 @@ if ! curl -fsS -k --noproxy '*' --max-time 5 --resolve "$resolve_host:443:127.0.
 	ok=0
 fi
 if systemctl is-active --quiet yuantian.service; then
-	body=$(curl -s -k --noproxy '*' --max-time 5 --resolve "$resolve_host:443:127.0.0.1" -w '\n%{http_code}' "https://$resolve_host/yuantian/livez" 2>/dev/null || true)
-	code=${body##*$'\n'}
-	case "$code" in
-	200) case "$body" in *'"app":"yuantian"'*) ;; *) say "健康检查：/yuantian/livez 路由错误"; ok=0 ;; esac ;;
+	yt_tmp=$(mktemp /tmp/edge-yt.XXXXXX)
+	yt_code=$(curl -s -k --noproxy '*' --max-time 5 --resolve "$resolve_host:443:127.0.0.1" -o "$yt_tmp" -w '%{http_code}' "https://$resolve_host/yuantian/livez" 2>/dev/null || true)
+	case "$yt_code" in
+	200) grep -q '"app":"yuantian"' "$yt_tmp" || { say "健康检查：/yuantian/livez 路由错误"; ok=0; } ;;
 	502|503) ;; # Caddy route works; the app itself is unhealthy
-	*) say "健康检查：/yuantian/livez 返回 $code"; ok=0 ;;
+	*) say "健康检查：/yuantian/livez 返回 $yt_code"; ok=0 ;;
 	esac
+	rm -f "$yt_tmp"
 fi
 code=$(curl -s -k --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' --resolve "$resolve_host:443:127.0.0.1" "https://$resolve_host/" 2>/dev/null || true)
 case "$code" in 200|502|503) ;; *) say "健康检查：/ 返回 $code"; ok=0 ;; esac
