@@ -31,7 +31,7 @@
 - **Layout stability.** The health ribbon is always present (checking, success,
   warning or danger) and keeps its height; the overview foot and live chip have
   stable widths. Data-arrival layout shift is effectively zero (local fixture
-  CLS <0.001); live cold-load CLS measured ~0.05 at 1440 px, with the remaining
+  CLS <0.001); live cold-load CLS measured ~0.05–0.06 at 1440 px, with the remaining
   shift coming from the stylesheet arriving after the initial HTML. The desktop
   row minimum rises to 80 px so the skeleton and real rows settle closer.
 - **Interaction and accessibility.** Search has a visible clear control and
