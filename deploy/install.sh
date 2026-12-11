@@ -160,7 +160,11 @@ chmod 0755 "$self/bin/edge"
 ln -sfn /opt/edge/current/bin/edge /usr/local/bin/edge
 
 install -d -m 0755 /etc/systemd/system/caddy.service.d
+caddy_restart=0
+old_dropin=$(sha256sum /etc/systemd/system/caddy.service.d/edge.conf 2>/dev/null | cut -d' ' -f1 || true)
 install -m 0644 "$self/deploy/caddy.service.d/edge.conf" /etc/systemd/system/caddy.service.d/edge.conf
+new_dropin=$(sha256sum /etc/systemd/system/caddy.service.d/edge.conf | cut -d' ' -f1)
+[ "$old_dropin" = "$new_dropin" ] || caddy_restart=1
 rm -f /etc/systemd/system/caddy.service.d/chx.conf
 install -m 0644 "$self/systemd/edge-status.service" /etc/systemd/system/edge-status.service
 install -m 0644 "$self/systemd/edge-status.timer" /etc/systemd/system/edge-status.timer
@@ -171,9 +175,16 @@ install -m 0644 "$self/deploy/journald/00-edge.conf" /etc/systemd/journald.conf.
 systemctl daemon-reload
 systemctl restart systemd-journald >/dev/null 2>&1 || true
 
-if ! systemctl reload caddy; then
-	restore
-	die "Caddy reload 失败"
+if [ "$caddy_restart" -eq 1 ]; then
+	if ! systemctl restart caddy; then
+		restore
+		die "Caddy 重启失败"
+	fi
+else
+	if ! systemctl reload caddy; then
+		restore
+		die "Caddy reload 失败"
+	fi
 fi
 
 # ---------------------------------------------------------------- verify
