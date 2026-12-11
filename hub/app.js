@@ -1054,6 +1054,9 @@
         "summary-meta",
         `无法读取最新状态（离线）${age === null ? "" : ` · 显示 ${shortAge(age)}前的数据`}`,
       );
+      const staleWarnings = Array.isArray(latest.warnings) ? latest.warnings.slice() : [];
+      staleWarnings.unshift("连接中断，显示上次结果");
+      renderAlerts(staleWarnings, "warning");
     } else {
       setText("summary-meta", "无法读取 status.json（离线）");
       renderAlerts(["无法读取 status.json（离线）"], "danger");
@@ -1082,6 +1085,9 @@
         "summary-meta",
         `无法读取最新状态（${reason}）${age === null ? "" : ` · 显示 ${shortAge(age)}前的数据`}`,
       );
+      const staleWarnings = Array.isArray(latest.warnings) ? latest.warnings.slice() : [];
+      staleWarnings.unshift(`无法读取最新状态（${reason}）`);
+      renderAlerts(staleWarnings, "warning");
       document.title = "! Araea · 服务台";
       announce(`状态更新失败：${reason}`);
       return;

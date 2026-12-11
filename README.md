@@ -239,8 +239,10 @@ AA contrast/focus/reflow rules. `axe-core` runs clean at 1440, 768, 390 and
   `<head>` before CSS (`script-src` hash, verified by the installer); the rest
   of `app.js` is deferred. No layout-shifting font or image is loaded; the
   health band, overview foot and live chip keep their geometry when their text
-  changes, so the cold-load CLS is effectively zero. The theme toggle uses a
-  small circular View Transition from the button.
+  changes, so data arrival does not move the page. The remaining live
+  cold-load shift comes from the stylesheet arriving after the initial HTML;
+  warm-cache visits are stable. The theme toggle uses a small circular View
+  Transition from the button.
 - **Caching**: `index.html` is revalidated, `styles.css`/`app.js` are served
   immutable under a content-hash `?v=`, and icon/manifest URLs are also
   content-hashed at install. `status.json` is `no-cache` with ETag
