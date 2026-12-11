@@ -428,8 +428,12 @@ def tunnel_snapshot() -> dict[str, Any]:
     backup = load_json(Path("/var/lib/wmslink/relay-backup.json"), {}) or {}
     primary_state = str(primary.get("state", "unknown")).lower()
     backup_state = str(backup.get("state", "unknown")).lower()
-    if primary_state == "up":
+    checked = primary.get("epoch")
+    age = int(time.time() - checked) if isinstance(checked, (int, float)) else None
+    if primary_state == "up" and (age is None or age <= 120):
         state = "up"
+    elif primary_state == "up":
+        state = "degraded"
     elif backup_state == "up":
         state = "degraded"
     elif primary_state == "unknown" and backup_state == "unknown":
@@ -440,7 +444,8 @@ def tunnel_snapshot() -> dict[str, Any]:
         "state": state,
         "primary": primary_state,
         "backup": backup_state,
-        "verdict": primary.get("verdict") or None,
+        "age_s": age,
+        "verdict": primary.get("verdict") or ("状态文件超过 120 秒未更新" if state == "degraded" and primary_state == "up" else None),
         "intranet": primary.get("intranet") or None,
         "client_version": primary.get("client_version") or None,
         "client_last_report_age_s": primary.get("client_last_report_age_s"),
