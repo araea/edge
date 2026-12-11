@@ -223,5 +223,5 @@ systemctl start edge-backup.timer >/dev/null 2>&1 || true
 "$self/bin/edge" check --write >/dev/null 2>&1 || true
 
 say "Edge $(cat "$self/VERSION" 2>/dev/null || echo dev) 已安装"
-say "  服务台  https://$CHX_PUBLIC_IP/hub/"
+say "  服务台  https://$CHX_PUBLIC_IP/"
 say "  配置备份 $BACKUP"
