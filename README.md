@@ -9,9 +9,11 @@ hub is static, and the collector is a systemd timer.
 
 ![Araea Edge service hub — dark](docs/hub-dark.png)
 
-The same token system serves the light theme and the 390 px mobile layout:
+The same token system serves the light theme:
 
 ![Araea Edge service hub — light](docs/hub-light.png)
+
+The 390 px mobile layout is [here](docs/hub-mobile.png).
 
 ```
 Internet
@@ -196,8 +198,8 @@ rules. `axe-core` runs clean at desktop and mobile widths.
 
 - **Density without noise**: a four-cell overview, a single 84 px service list,
   and three compact infrastructure panels. The warning banner is above the
-  service list. The 24h availability strip is colour + position; the percentage
-  is always present as text.
+  service list. The 24h availability strip is a colour-coded 24-slot timeline;
+  the percentage is always present as text.
 - **Keyboard**: `/` focuses search, `r` refreshes, `Esc` clears. Filter chips
   are real toggle buttons with live counts. Service rows are one link each;
   private and API-only services are labelled rather than silently disabled.
