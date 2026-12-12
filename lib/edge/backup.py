@@ -28,6 +28,7 @@ STATIC_PATHS = [
     "/etc/wmsout",
     "/etc/systemd/system/chx-cockpit.service",
     "/etc/systemd/system/yuantian.service",
+    "/etc/systemd/system/yuantian.service.d",
     "/etc/systemd/system/yuantian.health.service",
     "/etc/systemd/system/yuantian.health.timer",
     "/etc/systemd/system/wmsout.service",
