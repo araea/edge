@@ -620,8 +620,15 @@ def tunnel_snapshot() -> dict[str, Any]:
         "age_s": age,
         "verdict": primary.get("verdict") or ("状态文件超过 120 秒未更新" if state == "degraded" and primary_state == "up" else None),
         "intranet": primary.get("intranet") or None,
-        "client_version": primary.get("client_version") or None,
-        "client_last_report_age_s": primary.get("client_last_report_age_s"),
+        # The Windows backup still polls the update mirror, so it is the
+        # only side that carries a fleet version. Show it when the primary
+        # (SFT1200) has no client manifest of its own.
+        "client_version": primary.get("client_version") or backup.get("client_version") or None,
+        "client_last_report_age_s": (
+            primary.get("client_last_report_age_s")
+            if primary.get("client_last_report_age_s") is not None
+            else backup.get("client_last_report_age_s")
+        ),
         "uptime_24h": primary.get("uptime_24h") or None,
         "checked_at": primary.get("checked_at") or None,
         "primary_detail": primary_detail,
