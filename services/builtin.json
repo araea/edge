@@ -74,7 +74,8 @@
       "public": false,
       "icon": "outbox",
       "kind": "api",
-      "priority": 50
+      "priority": 50,
+      "version_url": "http://127.0.0.1:9081/healthz"
     }
   ]
 }
