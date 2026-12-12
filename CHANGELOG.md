@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2 — 2026-12-12
+
+- 备份包含 `/etc/systemd/system/yuantian.service.d`（本机 9095 入口的
+  `YT_ORIGIN_PROFILE=auto` drop-in），主机重建后不会退回公网回环。
+
 ## 1.4.1 — 2026-12-12
 
 - 服务台的 wmsout 卡片显示真实版本（`/healthz` 的 `version`），不再留空。
