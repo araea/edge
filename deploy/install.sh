@@ -158,6 +158,15 @@ if [ -d /etc/caddy/routes ]; then cp -a /etc/caddy/routes "$BACKUP/routes"; fi
 if [ -d /etc/caddy/apps ]; then cp -a /etc/caddy/apps "$BACKUP/apps"; fi
 if [ -d /etc/systemd/system/caddy.service.d ]; then cp -a /etc/systemd/system/caddy.service.d "$BACKUP/caddy.service.d"; fi
 say "已备份到 $BACKUP"
+# Keep the recent config snapshots; daily archives have their own 30-day
+# retention. Without this, every deploy leaves a full copy under
+# /var/backups/edge forever.
+find /var/backups/edge -mindepth 1 -maxdepth 1 -type d -name 'config-*' -printf '%T@ %p\n' 2>/dev/null \
+	| sort -nr | tail -n +13 | cut -d' ' -f2- \
+	| while read -r old; do
+		[ "$old" = "$BACKUP" ] && continue
+		rm -rf -- "$old"
+	  done
 
 restore() {
 	set +e
