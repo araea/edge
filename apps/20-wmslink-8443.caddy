@@ -103,6 +103,13 @@ https://{$CHX_PUBLIC_IP}:8443 {
 	}
 
 	# ---------------- direct outbound API /out/* (Bearer token at wmsout) ----------------
+	# Readiness is for the loopback collector only. Do not expose the
+	# upstream/session detail through the public relay.
+	@wmsout_health path /out/healthz
+	handle @wmsout_health {
+		respond 404
+	}
+
 	@wmsout path /out /out/*
 	handle @wmsout {
 		uri strip_prefix /out

@@ -295,6 +295,13 @@
     return `${number.toFixed(index ? 1 : 0)} ${units[index]}`;
   }
 
+  function rateText(value) {
+    const rate = num(value);
+    if (rate === null || rate < 0) return "—";
+    if (rate < 1024) return `${Math.round(rate)} B/s`;
+    return `${bytes(rate)}/s`;
+  }
+
   function statusAge(data) {
     const generated = num(data?.generated_at);
     if (generated === null || generated <= 0) return null;
@@ -674,10 +681,11 @@
     const latencyCell = link.querySelector(".service-latency");
     if (latencyCell) {
       const avg24 = latencyText(service.latency_24h_ms);
+      const p95 = latencyText(service.latency_p95_ms);
       latencyCell.title =
         recentLatency && recentLatency.length >= 2
-          ? `最近 ${recentLatency.length} 次探测 · 24h 平均 ${avg24}`
-          : `24h 平均 ${avg24}`;
+          ? `最近 ${recentLatency.length} 次探测 · p95 ${p95} · 24h 平均 ${avg24}`
+          : `p95 ${p95} · 24h 平均 ${avg24}`;
     }
     const versionNode = link.querySelector(".service-version b");
     versionNode.textContent = version;
@@ -930,6 +938,23 @@
     setText("link-uptime", tunnelUptime === null ? "—" : `${tunnelUptime.toFixed(1)}%`);
     const uptimeNode = $("link-uptime");
     if (uptimeNode) uptimeNode.title = tunnel.uptime_24h || "";
+    const primaryTraffic = tunnel.traffic?.primary || {};
+    const rxRate = num(primaryTraffic.rx_bps);
+    const txRate = num(primaryTraffic.tx_bps);
+    setText(
+      "link-rate",
+      rxRate === null && txRate === null
+        ? "—"
+        : `${rateText(rxRate)} ↓ · ${rateText(txRate)} ↑`,
+    );
+    const rateNode = $("link-rate");
+    if (rateNode) {
+      rateNode.title = [
+        num(primaryTraffic.rx_bytes) === null ? null : `本轮累计下行 ${bytes(primaryTraffic.rx_bytes)}`,
+        num(primaryTraffic.tx_bytes) === null ? null : `上行 ${bytes(primaryTraffic.tx_bytes)}`,
+        tunnel.traffic?.sampled_at ? `采样 ${formatGenerated(tunnel.traffic.sampled_at)}` : null,
+      ].filter(Boolean).join(" · ");
+    }
     const verdict = tunnel.intranet || tunnel.verdict || "等待隧道状态";
     setText("link-foot", verdict);
     const foot = $("link-foot");

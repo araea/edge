@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.4.0 — 2026-12-12
+
+### 本机 WMS 入口与采集器语义
+
+- **新增 `http://127.0.0.1:9095` 本机 WMS 入口。** 远天排序台原先在 ECS
+  内部绕 `https://<公网 IP>:8443` 回环，24 小时 22,462 个请求、32.6 MB
+  都经过 TLS、Caddy 和公网 NAT；现在服务器本机消费者走 9095，仍按
+  `9090 → 9080` 主备顺序转发，并用 `X-Forwarded-Port: 9095` 让 WMS 的
+  `/login` 跳转保持在同源。公网 8443 只服务真正的浏览器、手机和机器人。
+- **采集器不再把「服务离线」当成 unit 失败。** `edge check --write` 只要
+  成功写入 `status.json` 就返回 0；156 次/天的
+  `Failed with result 'exit-code'` 噪声消失。脚本要健康退出码时用
+  `edge check --write --strict`。
+- **同一健康地址只探测一次。** `health` 与 `liveness` 相同时复用结果；
+  wmsout 每 30 秒少两次 404。
+- **链路可观测性。** `status.json` 增加主/备隧道明细（端口、peer、
+  lastrcv、notsent、backoff、WAN 字节）与相邻采样的上下行速率；服务增加
+  `latency_p95_ms`。服务台链路面板直接显示实时吞吐，延迟 tooltip 带 p95。
+- **备份状态与权限。** 备份 unit 补 `CAP_DAC_OVERRIDE`，`status.json`
+  记录 `last_result` / `last_exit`，失败会在 warnings 中出现，而不是等
+  48 小时后的旧归档超时。
+- **发布目录收敛。** `deploy/update.sh` 成功后保留最近 8 个 release，
+  不再无限增长。
+- **主机参数。** 新增 `deploy/sysctl/90-edge.conf`（Fast Open、idle 后
+  不重新慢启动、MTU 探测、keepalive、somaxconn）；不重复设置已有的
+  BBR/fq。
+- **wmsout readiness。** `/var/www/hub` 的 wmsout 项改探
+  `http://127.0.0.1:9081/healthz`；公网 `/out/healthz` 显式 404。
+
+
 ## 1.3.1 — 2026-12-12
 
 ### 8443 relay auth

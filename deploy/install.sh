@@ -283,6 +283,14 @@ new_journal=$(sha256sum /etc/systemd/journald.conf.d/00-edge.conf | cut -d' ' -f
 [ "$old_journal" = "$new_journal" ] || systemctl restart systemd-journald >/dev/null 2>&1 || true
 systemctl daemon-reload
 
+# Host tuning: only values that are safe on this 2-vCPU ECS and directly
+# relevant to the relay. The file is idempotent and can be re-applied.
+if [ -f "$self/deploy/sysctl/90-edge.conf" ]; then
+	install -d -m 0755 /etc/sysctl.d
+	install -m 0644 "$self/deploy/sysctl/90-edge.conf" /etc/sysctl.d/90-edge.conf
+	sysctl --system >/dev/null 2>&1 || true
+fi
+
 if [ "$caddy_restart" -eq 1 ]; then
 	if ! systemctl restart caddy; then
 		restore
@@ -321,6 +329,11 @@ for asset in /manifest.webmanifest /apple-touch-icon.png /favicon-32.png; do
 done
 code=$(curl -s -k --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' --resolve "$resolve_host:8443:127.0.0.1" "https://$resolve_host:8443/" 2>/dev/null || true)
 case "$code" in 404|502|503) ;; *) say "健康检查：8443 返回 $code"; ok=0 ;; esac
+
+# Server-local relay used by yuantian. A dead tunnel may return 502/503,
+# but a 000 means the Caddy listener or route is missing.
+code=$(curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:9095/login" 2>/dev/null || true)
+case "$code" in 200|302|303|401|404|502|503|504) ;; *) say "健康检查：本机 9095 返回 $code"; ok=0 ;; esac
 
 # Regression guard for the exact failure this release fixes: API clients must
 # receive the wmsk cookie from the local auth exchange, without needing the

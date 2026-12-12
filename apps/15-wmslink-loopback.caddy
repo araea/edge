@@ -1,0 +1,40 @@
+# Local WMS relay for services that run on this ECS.
+#
+# The cloud-side consumers (yuantian, future scripts) must not hairpin through
+# https://<public-ip>:8443: that adds TLS, NAT, the public access log and the
+# 8 s failover budget meant for browsers. This listener is loopback-only and
+# keeps the Host header on 9095 so the WMS's `Location: /login` redirects stay
+# on the same origin for clients that refuse cross-origin redirects.
+#
+# Upstream order is the same as the public relay: GL-SFT1200 first, the
+# Windows client second. No authentication: only 127.0.0.1 can connect, and
+# the WMS still requires its own SESSION-GLES login.
+http://127.0.0.1:9095 {
+	bind 127.0.0.1
+	reverse_proxy 127.0.0.1:9090 127.0.0.1:9080 {
+		header_up Host {http.request.host}
+		header_up X-Forwarded-Proto http
+		header_up X-Forwarded-Host {http.request.host}
+		header_up X-Forwarded-Port 9095
+		header_up X-Real-IP {http.request.remote.host}
+		header_up -Authorization
+		transport http {
+			# Local consumers poll every few seconds; a slow WMS page must
+			# not be mistaken for a dead tunnel. The guard still removes
+			# truly half-dead SSH sessions in the background.
+			dial_timeout 3s
+			response_header_timeout 12s
+			keepalive 55s
+		}
+		lb_policy first
+		fail_duration 20s
+		lb_try_duration 6s
+		lb_try_interval 200ms
+	}
+
+	header {
+		-Server
+		-X-Powered-By
+		-Via
+	}
+}

@@ -384,9 +384,17 @@ def probe_service(service: dict[str, Any]) -> dict[str, Any]:
         result["age_s"] = age
         return result
 
-    health_probe = probe_http(health, accept_any=accept_any)
+    health_probe = probe_http(health, accept_any=accept_any) if health else {}
     liveness_url = service.get("liveness") or health
-    live_probe = probe_http(liveness_url, accept_any=accept_any) if liveness_url else health_probe
+    # `edge add` writes the same URL for health and liveness, and wmsout used
+    # to. Probing it twice added a request every 30s and doubled the log
+    # noise for a service that was already answering.
+    if liveness_url and liveness_url == health:
+        live_probe = health_probe
+    elif liveness_url:
+        live_probe = probe_http(liveness_url, accept_any=accept_any)
+    else:
+        live_probe = health_probe
 
     if not health and not liveness_url:
         tcp = probe_tcp(service.get("port"))
@@ -510,13 +518,89 @@ def system_snapshot() -> dict[str, Any]:
     }
 
 
+def _percentile(values: list[float], fraction: float) -> float | None:
+    """Nearest-rank percentile; enough for a 24-sample latency strip."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, max(0, round(fraction * (len(ordered) - 1))))
+    return round(ordered[index], 1)
+
+
+# The guard's WAN counters are cumulative for the current SSH session. A
+# reconnect resets them; keep the previous sample outside the public status
+# document so a reset never turns into a huge negative rate.
+TUNNEL_RATE_FILE = STATE_DIR / "tunnel-rate.json"
+
+
+def _tunnel_detail(item: dict[str, Any], now: float) -> dict[str, Any]:
+    """Keep only the guard fields that are useful to an operator."""
+    def integer(key: str) -> int | None:
+        value = item.get(key)
+        return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+    checked = item.get("epoch")
+    return {
+        "port": integer("port"),
+        "state": str(item.get("state", "unknown")).lower(),
+        "verdict": item.get("verdict") or None,
+        "peer": item.get("peer") or None,
+        "lastrcv_ms": integer("lastrcv_ms"),
+        "notsent": integer("notsent"),
+        "backoff_exp": integer("backoff_exp"),
+        "wan_rx_bytes": integer("wan_rx_bytes"),
+        "wan_acked_bytes": integer("wan_acked_bytes"),
+        "checked_at": item.get("checked_at") or None,
+        "age_s": max(0, int(now - checked)) if isinstance(checked, (int, float)) else None,
+    }
+
+
+def _tunnel_rates(primary: dict[str, Any], backup: dict[str, Any], now: float) -> dict[str, Any]:
+    """Byte rates from adjacent 30-second collector samples."""
+    state = load_json(TUNNEL_RATE_FILE, {}) or {}
+    next_state: dict[str, Any] = {}
+    result: dict[str, Any] = {}
+
+    for name, item in (("primary", primary), ("backup", backup)):
+        rx = item.get("wan_rx_bytes")
+        ack = item.get("wan_acked_bytes")
+        if not isinstance(rx, (int, float)) or isinstance(rx, bool):
+            rx = None
+        if not isinstance(ack, (int, float)) or isinstance(ack, bool):
+            ack = None
+        previous = state.get(name) if isinstance(state.get(name), dict) else None
+        rx_bps = tx_bps = None
+        if previous and rx is not None and ack is not None:
+            dt = now - float(previous.get("t") or 0)
+            if 1.0 <= dt <= 300.0:
+                prev_rx = previous.get("rx")
+                prev_ack = previous.get("ack")
+                if isinstance(prev_rx, (int, float)) and rx >= prev_rx:
+                    rx_bps = round((rx - prev_rx) / dt, 1)
+                if isinstance(prev_ack, (int, float)) and ack >= prev_ack:
+                    tx_bps = round((ack - prev_ack) / dt, 1)
+        if rx is not None and ack is not None:
+            next_state[name] = {"t": round(now, 1), "rx": rx, "ack": ack}
+        result[name] = {
+            "rx_bps": rx_bps,
+            "tx_bps": tx_bps,
+            "rx_bytes": rx,
+            "tx_bytes": ack,
+        }
+
+    if next_state:
+        write_json(TUNNEL_RATE_FILE, next_state, mode=0o600)
+    return result
+
+
 def tunnel_snapshot() -> dict[str, Any]:
     primary = load_json(Path("/var/lib/wmslink/status.json"), {}) or {}
     backup = load_json(Path("/var/lib/wmslink/relay-backup.json"), {}) or {}
+    now = time.time()
     primary_state = str(primary.get("state", "unknown")).lower()
     backup_state = str(backup.get("state", "unknown")).lower()
     checked = primary.get("epoch")
-    age = int(time.time() - checked) if isinstance(checked, (int, float)) else None
+    age = int(now - checked) if isinstance(checked, (int, float)) else None
     if primary_state == "up" and (age is None or age <= 120):
         state = "up"
     elif primary_state == "up":
@@ -527,6 +611,9 @@ def tunnel_snapshot() -> dict[str, Any]:
         state = "unknown"
     else:
         state = "down"
+    primary_detail = _tunnel_detail(primary, now)
+    backup_detail = _tunnel_detail(backup, now)
+    rates = _tunnel_rates(primary, backup, now)
     return {
         "state": state,
         "primary": primary_state,
@@ -538,6 +625,13 @@ def tunnel_snapshot() -> dict[str, Any]:
         "client_last_report_age_s": primary.get("client_last_report_age_s"),
         "uptime_24h": primary.get("uptime_24h") or None,
         "checked_at": primary.get("checked_at") or None,
+        "primary_detail": primary_detail,
+        "backup_detail": backup_detail,
+        "traffic": {
+            "primary": rates["primary"],
+            "backup": rates["backup"],
+            "sampled_at": int(now),
+        },
     }
 
 
@@ -603,7 +697,9 @@ def update_uptime(results: list[dict[str, Any]], now: float) -> tuple[int, int]:
         service["uptime_24h"] = round(100 * total_up / total, 1) if total else None
         service["latency_buckets"] = latency_buckets
         service["latency_24h_ms"] = round(latency_sum / latency_count, 1) if latency_count else None
-        service["latency_recent"] = list(recent.get(sid) or [])[-24:]
+        samples = [float(value) for value in (recent.get(sid) or []) if isinstance(value, (int, float))]
+        service["latency_recent"] = samples[-24:]
+        service["latency_p95_ms"] = _percentile(samples, 0.95) if samples else None
         service["uptime_reference_at"] = int(now)
         aggregate_up += total_up
         aggregate_total += total
@@ -652,6 +748,27 @@ def update_stability(results: list[dict[str, Any]], now: float) -> None:
 def backup_snapshot() -> dict[str, Any]:
     """Expose freshness, never archive names, to the public status file."""
     timer_active = systemctl_active("edge-backup.timer")
+    last_result = None
+    last_exit = None
+    try:
+        result = subprocess.run(
+            [SYSTEMCTL, "show", "edge-backup.service", "-p", "Result", "-p", "ExecMainStatus", "-p", "ExecMainExitTimestamp"],
+            timeout=4,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        fields: dict[str, str] = {}
+        for line in result.stdout.decode("utf-8", "replace").splitlines():
+            key, sep, value = line.partition("=")
+            if sep:
+                fields[key.strip()] = value.strip()
+        last_result = fields.get("Result") or None
+        raw_exit = fields.get("ExecMainStatus")
+        last_exit = int(raw_exit) if raw_exit and raw_exit.isdigit() else None
+        if fields.get("ExecMainExitTimestamp"):
+            last_result = last_result or "unknown"
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
     archives: list[Path] = []
     try:
         archives = sorted(BACKUP_DIR.glob("edge-*.tar.zst"), key=lambda path: path.stat().st_mtime, reverse=True)
@@ -674,6 +791,8 @@ def backup_snapshot() -> dict[str, Any]:
         "last_age_s": last_age_s,
         "last_size": last_size,
         "timer_active": timer_active,
+        "last_result": last_result,
+        "last_exit": last_exit,
     }
 
 
@@ -767,7 +886,9 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
         warnings.append(f"内存使用率 {system['mem_pct']}%")
     if tunnel.get("state") == "down":
         warnings.append("WMS 主备隧道都离线")
-    if backup.get("timer_active") is False:
+    if backup.get("last_result") not in (None, "success"):
+        warnings.append(f"最近一次备份失败（{backup.get('last_result')}，退出码 {backup.get('last_exit')}）")
+    elif backup.get("timer_active") is False:
         warnings.append("备份定时器未启用")
     elif backup.get("last_age_s") is None:
         warnings.append("尚无备份归档")
@@ -775,14 +896,14 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
         warnings.append(f"最近备份已 {backup['last_age_s'] // 3600} 小时前")
 
     status = {
-        "schema": 3,
+        "schema": 4,
         "ok": caddy.get("status") == "up" and counts.get("down", 0) == 0,
         "generated_at": int(now),
         "generated_at_iso": now_iso(now),
         "collector": {
             "duration_ms": round((time.perf_counter() - started) * 1000, 1),
             "probes": len(results),
-            "schema": 3,
+            "schema": 4,
         },
         "edge": {
             "version": VERSION,

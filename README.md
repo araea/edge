@@ -74,7 +74,7 @@ bottleneck. This work targets the operational ceiling, not micro-benchmarks.
 ```
 Caddyfile                 global options + main vhost + imports
 routes/                   public path routes, imported in lexical order
-apps/                     extra site blocks: 8443 relay, loopback update mirror
+apps/                     extra site blocks: 8443 relay, local 9095 relay, update mirror
 hub/                      static service directory, icons + manifest (no app process)
 lib/edge/                 stdlib-only status/backup/CLI code
 services/builtin.json     built-in service registry
@@ -95,7 +95,7 @@ Runtime paths:
 | `/etc/edge/services.json` | built-in service registry |
 | `/etc/edge/services.d/*.json` | `edge add` registry entries |
 | `/var/www/hub/` | static hub + `status.json` |
-| `/var/lib/edge/` | uptime, stability + restart state (0700) |
+| `/var/lib/edge/` | uptime, stability, restart and tunnel-rate state (0700) |
 | `/var/backups/edge/` | config snapshots and daily archives (0700) |
 
 ## Install / update
@@ -167,6 +167,23 @@ public Host header, and `--no-health` to probe the TCP port instead. Put app-spe
 `routes/` only through `edge add`; the final 404 handler is `99-default.caddy`, so keep
 custom priorities below 90.
 
+## Local WMS relay
+
+Server-local consumers must not hairpin through the public IP. `apps/15-wmslink-loopback.caddy`
+listens on `http://127.0.0.1:9095` and forwards to the same `9090 → 9080` tunnel order as
+the public 8443 relay. It keeps `Host: 127.0.0.1:9095` and sets
+`X-Forwarded-Port: 9095`, so the WMS's `/login` redirect stays on the same origin for
+clients that reject cross-origin redirects.
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:9095/login   # 200
+```
+
+The public 8443 site is for browsers, phones and robots only. Yuantian's
+`secret.toml` points its primary `origin_relay` here and keeps the public 8443
+as a fallback; this removes ~22k internal TLS/NAT round trips per day from the
+edge access log.
+
 ## Status
 
 ```sh
@@ -174,20 +191,24 @@ edge status          # one screen
 edge status --json   # raw collector output
 edge doctor          # validate + all service checks
 edge cert            # TLS / cert expiry / Alt-Svc / h3 listener
+edge check --write --strict   # systemd-style exit code (0 only when healthy)
 ```
 
 The timer writes `/var/www/hub/status.json` every 30 s. It probes services in
 parallel, keeps a 24-hour hourly availability ring, and restarts a unit after 3
 consecutive liveness failures (5-minute cooldown). Health endpoints are used
 for display; liveness endpoints are used for restart decisions, so a stale data
-source does not restart a healthy process.
+source does not restart a healthy process. `edge check --write` returns 0 when
+the status file was written, even if a service is down: an outage is data, not
+a collector failure. Use `--strict` when a script needs the old health exit
+code.
 
 `/` is public and contains no secrets: service names, paths, versions,
 latency, availability, aggregate host resources (no hostname or kernel build),
 certificate days and tunnel state. Set `EDGE_HOST_LABEL` if you want a different
 label in the JSON. Detailed relay diagnostics stay on 8443 `/status?k=...`.
 
-Schema 3 is additive over schema 2. It adds:
+Schema 4 is additive over schema 3. It adds:
 
 - `collector.duration_ms` / `collector.probes` — how long the 30-second sweep
   actually took, so a slow probe is visible rather than silent;
@@ -197,6 +218,14 @@ Schema 3 is additive over schema 2. It adds:
   the same ring as availability (old two-field buckets are upgraded in place);
 - `services[].latency_recent` — the last 24 probes (about 12 minutes), used for
   the row sparkline so the trend is useful immediately after a deploy;
+- `tunnel.primary_detail` / `backup_detail` — guard port, peer, last receive,
+  not-sent bytes, retransmit backoff and WAN counters;
+- `tunnel.traffic.primary.rx_bps` / `tx_bps` — rates from adjacent samples
+  (a reconnect resets the counters, so a reset becomes `null`, not a spike);
+- `services[].latency_p95_ms` — p95 of the recent probe strip;
+- `backup.last_result` / `last_exit` — last `edge-backup.service` result, so a
+  failed nightly run is visible before the old archive crosses the 48-hour
+  warning;
 - `backup.count` / `last_at` / `last_age_s` / `timer_active` — backup freshness
   without exposing archive names;
 - `caddy.cert_issuer`, `system.swap_pct`, `system.disk_inode_pct` and

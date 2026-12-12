@@ -133,6 +133,11 @@ def cmd_check(args: argparse.Namespace) -> int:
         print(summarize(status))
     if args.write:
         print(f"已写入 {HUB_DIR / 'status.json'}")
+    # The systemd collector must succeed when it successfully recorded an
+    # outage. A degraded service is data, not a collector failure; `--strict`
+    # is for scripts that want a health exit code.
+    if args.write and not args.strict:
+        return 0
     return 0 if status.get("ok") else 1
 
 
@@ -415,6 +420,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("check", help="采集状态（systemd 定时器调用）")
     p.add_argument("--write", action="store_true", help="写入 /var/www/hub/status.json")
     p.add_argument("--restart", action="store_true", help="连续失败时重启对应 unit")
+    p.add_argument("--strict", action="store_true", help="服务降级/离线时也返回非 0（脚本用）")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_check)
 
