@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.3 — 2026-12-12
+
+- 公开 `status.json` 的隧道明细不再包含 `peer`（仓库侧公网地址）；
+  该字段仍只在 8443 的受保护 `/status` 中。
+
 ## 1.4.2 — 2026-12-12
 
 - 备份包含 `/etc/systemd/system/yuantian.service.d`（本机 9095 入口的

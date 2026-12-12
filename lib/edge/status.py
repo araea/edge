@@ -544,7 +544,6 @@ def _tunnel_detail(item: dict[str, Any], now: float) -> dict[str, Any]:
         "port": integer("port"),
         "state": str(item.get("state", "unknown")).lower(),
         "verdict": item.get("verdict") or None,
-        "peer": item.get("peer") or None,
         "lastrcv_ms": integer("lastrcv_ms"),
         "notsent": integer("notsent"),
         "backoff_exp": integer("backoff_exp"),
