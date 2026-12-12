@@ -104,7 +104,7 @@ Caddy 日志、TLS、公网 NAT 回环和 8 s 超时全部从热路径消失；�
 
 1. `src/poller.js`
    - 分享失效导致的 `skip` 不再计入 `failed`；单独记 `disabled`，日志
-     改成「同步 10/10 · 停用 line」，不再自相矛盾。
+     改成「同步 7/7 · 停用 line」，不再自相矛盾。
 2. `deploy/update.sh`
    - 成功切换后保留最近 8 个 release。
 
