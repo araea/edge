@@ -9,8 +9,12 @@
 # The token itself lives in /etc/caddy/edge.env (0600), never in this file.
 #
 # A browser navigation carrying ?k is redirected to the same URL without k
-# after the cookie is planted. API clients (Accept not text/html) keep the
-# original behavior, so POST bodies are never turned into GETs.
+# after the cookie is planted. API clients (Accept not text/html) get the
+# cookie from a tiny local response; they never need the upstream for bootstrap,
+# so a dead tunnel is reported as a tunnel failure, not as a bad gateway key.
+#
+# Every Set-Cookie below uses `+` so the WMS's own SESSION-GLES cookie is kept.
+# `header Set-Cookie` would replace it and silently destroy the WMS session.
 https://{$CHX_PUBLIC_IP}:8443 {
 	tls {
 		issuer acme https://acme-v02.api.letsencrypt.org/directory {
@@ -34,10 +38,26 @@ https://{$CHX_PUBLIC_IP}:8443 {
 	# PDFs and already-encoded responses are left alone by Caddy's encoder.
 	encode zstd gzip
 
+	# One filtered access log. The token is removed from the URI and Caddy
+	# redacts Cookie/Authorization by default; this is what makes an auth
+	# failure diagnosable (the site had no log at all before).
+	log {
+		format filter {
+			wrap journald {
+				wrap json
+			}
+			fields {
+				request>uri query {
+					delete k
+				}
+			}
+		}
+	}
+
 	# ---------------- status pages (available even when the tunnel is dead) ----------------
 	@status_cookie {
 		path /status /status.json
-		header Cookie *wmsk={$WMSLINK_TOKEN}*
+		header_regexp Cookie (^|;\s*)wmsk={$WMSLINK_TOKEN}(;|$)
 	}
 	@status_token {
 		path /status /status.json
@@ -61,7 +81,7 @@ https://{$CHX_PUBLIC_IP}:8443 {
 	# Backup relay watchdog state (GL-SFT1200), independent of the primary.
 	@backup_cookie {
 		path /backup /backup.json
-		header Cookie *wmsk={$WMSLINK_TOKEN}*
+		header_regexp Cookie (^|;\s*)wmsk={$WMSLINK_TOKEN}(;|$)
 	}
 	@backup_token {
 		path /backup /backup.json
@@ -97,23 +117,44 @@ https://{$CHX_PUBLIC_IP}:8443 {
 		}
 	}
 
-	# ---------------- browser navigation: plant cookie and clean the URL ----------------
+	# ---------------- auth exchange: ?k= ----------------
+	# This exchange deliberately does not touch the upstream: bootstrap is how a
+	# client decides "key invalid" vs "tunnel down". If it were proxied, a dead
+	# tunnel would look like an auth failure and an anonymous SESSION-GLES would
+	# be created (then overwrite a real session on the next retry).
 	@token_page {
 		method GET
 		query k={$WMSLINK_TOKEN}
 		header Accept *text/html*
 	}
 	handle @token_page {
-		header Set-Cookie "wmsk={$WMSLINK_TOKEN}; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax"
+		header +Set-Cookie "wmsk={$WMSLINK_TOKEN}; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax"
 		route {
 			uri query -k
 			redir {http.request.uri} 303
 		}
 	}
 
-	# ---------------- API / non-browser clients: proxy without redirect ----------------
+	# API bootstrap: GET/HEAD on the root with ?k= returns the cookie and a
+	# tiny JSON body. The app's WmsTransport/Net and the Go client only read the
+	# Set-Cookie header, so this is a complete bootstrap in one local round trip.
+	@token_api {
+		method GET HEAD
+		path / /index.html
+		query k={$WMSLINK_TOKEN}
+	}
+	handle @token_api {
+		header +Set-Cookie "wmsk={$WMSLINK_TOKEN}; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax"
+		header Content-Type "application/json; charset=utf-8"
+		header Cache-Control "no-store"
+		respond `{"ok":true,"auth":"wmsk"}` 200
+	}
+
+	# Any other ?k= request (POST, deep link) is proxied and also gets the
+	# cookie. `+Set-Cookie` preserves the WMS SESSION-GLES header.
 	@token query k={$WMSLINK_TOKEN}
 	handle @token {
+		header +Set-Cookie "wmsk={$WMSLINK_TOKEN}; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax"
 		reverse_proxy 127.0.0.1:9080 127.0.0.1:9090 {
 			header_up Host {http.request.host}
 			header_up X-Forwarded-Proto https
@@ -133,7 +174,7 @@ https://{$CHX_PUBLIC_IP}:8443 {
 	}
 
 	# ---------------- cookie-authenticated browser traffic ----------------
-	@authed header Cookie *wmsk={$WMSLINK_TOKEN}*
+	@authed header_regexp Cookie (^|;\s*)wmsk={$WMSLINK_TOKEN}(;|$)
 	handle @authed {
 		reverse_proxy 127.0.0.1:9080 127.0.0.1:9090 {
 			header_up Host {http.request.host}

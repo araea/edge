@@ -322,6 +322,25 @@ done
 code=$(curl -s -k --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' --resolve "$resolve_host:8443:127.0.0.1" "https://$resolve_host:8443/" 2>/dev/null || true)
 case "$code" in 404|502|503) ;; *) say "健康检查：8443 返回 $code"; ok=0 ;; esac
 
+# Regression guard for the exact failure this release fixes: API clients must
+# receive the wmsk cookie from the local auth exchange, without needing the
+# tunnel. Browser navigation must still get a 303 that removes k from the URL.
+auth_headers=$(mktemp /tmp/edge-wmsk.XXXXXX)
+curl -s -k --noproxy '*' --max-time 5 --resolve "$resolve_host:8443:127.0.0.1" \
+	-D "$auth_headers" -o /dev/null \
+	-H 'Accept: application/json, text/plain, */*' \
+	-H 'X-Requested-With: XMLHttpRequest' \
+	"https://$resolve_host:8443/?k=$WMSLINK_TOKEN" 2>/dev/null || true
+if ! grep -qi '^set-cookie:.*wmsk=' "$auth_headers"; then
+	say "健康检查：8443 API 换 Cookie 没有返回 wmsk"
+	ok=0
+fi
+rm -f "$auth_headers"
+
+code=$(curl -s -k --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' --resolve "$resolve_host:8443:127.0.0.1" \
+	-H 'Accept: text/html,application/xhtml+xml' "https://$resolve_host:8443/?k=$WMSLINK_TOKEN" 2>/dev/null || true)
+case "$code" in 303) ;; *) say "健康检查：8443 浏览器换 Cookie 返回 $code（应为 303）"; ok=0 ;; esac
+
 if [ "$ok" -eq 0 ]; then
 	restore
 	die "健康检查未通过，已回滚 Caddy 配置"
@@ -332,6 +351,6 @@ systemctl start edge-status.timer >/dev/null 2>&1 || true
 systemctl start edge-backup.timer >/dev/null 2>&1 || true
 "$self/bin/edge" check --write >/dev/null 2>&1 || true
 
-say "Edge $(cat "$self/VERSION" 2>/dev/null || echo dev) 已安装"
+say "Edge $(cat "$self/VERSION" 2>/dev/null || echo dev) 已安装（8443 API 换 Cookie 已校验）"
 say "  服务台  https://$CHX_PUBLIC_IP/"
 say "  配置备份 $BACKUP"

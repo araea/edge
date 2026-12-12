@@ -52,10 +52,12 @@ After:
 - **Secrets out of config**: `/etc/caddy/edge.env` (0600), injected by systemd;
   the Caddyfile only contains `{$WMSLINK_TOKEN}`.
 - **Browser token cleanup**: a `?k=` navigation plants the cookie and redirects
-  to the same URL without `k`; API clients are proxied unchanged (POST is never
-  turned into GET).
-- **HTTP/3** with h2 fallback, **zstd/gzip**, one journald access log with the
-  relay token filtered out.
+  to the same URL without `k`. API clients (`GET/HEAD /?k=`) get the cookie from
+  a tiny local response, so bootstrap works even while the tunnel is down and
+  never creates an anonymous WMS session; other `?k=` requests are proxied
+  unchanged (POST is never turned into GET).
+- **HTTP/3** with h2 fallback, **zstd/gzip**, filtered journald access logs with
+  the relay token removed from every URI.
 - **Service hub** at `/`: live status, latency, versions, 24h availability,
   tunnel, certificate, disk/memory/load.
 - **Backups**: SQLite `backup()` + tar.zst, 30-day retention, restore hints.
@@ -315,9 +317,13 @@ the exact commands.
   and `/api/version` with 404.
 - `/etc/caddy/edge.env` is 0600; the Caddyfile is safe to read.
 - Caddy redacts cookies/Authorization in logs; `?k=` is deleted from the URI
-  field. 8443 has no access log. journald is capped at 500 MB / 30 days.
+  field. The 8443 site has its own filtered access log. journald is capped at
+  500 MB / 30 days.
 - A browser carrying `?k=` gets the `Secure; HttpOnly; SameSite=Lax` cookie and
-  a 303 to the cleaned URL. API clients are proxied unchanged.
+  a 303 to the cleaned URL. An API client calling `GET /?k=` gets the same
+  cookie plus `{"ok":true}`; any other `?k=` request is proxied and also gets
+  the cookie. `wmsk` is always added with `+Set-Cookie`, so `SESSION-GLES`
+  survives.
 - Baseline HSTS, nosniff, frame-deny, referrer, Permissions-Policy and COOP are
   defaulted with `?`, so app-specific stricter values win.
 
@@ -361,6 +367,20 @@ edge logs -n 80
 - **8443 returns 404**: expected without a token/cookie. Check
   `/status?k=$WMSLINK_TOKEN`; if that also 404s, verify `WMSLINK_TOKEN` in
   `/etc/caddy/edge.env` matches the URL and that yuantian/wmsout still use it.
+- **App says “公网 WMS 鉴权失败” but /status works**: check the API exchange
+  directly:
+
+  ```sh
+  TOKEN=$(sed -n 's/^WMSLINK_TOKEN=//p' /etc/caddy/edge.env)
+  curl -sk --resolve 120.26.241.127:8443:127.0.0.1 -D- -o /dev/null \
+    -H 'Accept: application/json, text/plain, */*' \
+    -H 'X-Requested-With: XMLHttpRequest' \
+    "https://120.26.241.127:8443/?k=$TOKEN" | grep -i '^set-cookie:'
+  ```
+
+  It must print both `wmsk=…` and (when the WMS is up) `SESSION-GLES=…`. Only
+  `SESSION-GLES` means the local auth handler is missing; none means the token
+  is wrong.
 - **Tunnel offline**: `systemctl status wmslink-tunnel-guard.timer`; the Caddy
   site intentionally serves the offline page instead of a bare 502.
 

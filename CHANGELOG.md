@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.3.1 — 2026-12-12
+
+### 8443 relay auth
+
+- **API bootstrap no longer depends on the tunnel.** `GET/HEAD /?k=…` now
+  answers locally with a `wmsk` cookie and a tiny JSON body. Previously only
+  browser navigations (`Accept: text/html`) got the cookie; JSON/XHR clients
+  were proxied upstream and received only `SESSION-GLES`. Every Android and Go
+  client bootstraps with JSON/XHR, so the key was valid while the app reported
+  “公网 WMS 鉴权失败（404 或缺少 wmsk）”.
+- **`+Set-Cookie`, never `Set-Cookie`.** The auth handler used `header
+  Set-Cookie`, which replaces the upstream header. Caddy's additive form keeps
+  the WMS `SESSION-GLES` cookie alongside `wmsk`.
+- **No anonymous WMS session on bootstrap.** The old proxy path created a new
+  `SESSION-GLES` for every key exchange; retries could overwrite the real
+  session. The local auth response creates none.
+- **8443 has a filtered access log.** Tokens are removed from `uri.query`; Caddy
+  redacts cookies and authorization. Auth failures are now diagnosable instead
+  of invisible.
+- **Exact cookie matching.** `wmsk` is matched as a complete cookie pair, not a
+  substring, for `/status`, `/backup` and all proxied traffic.
+- **Deploy guard.** `deploy/install.sh` now fails if the API exchange does not
+  return `wmsk`, or if browser navigation does not return `303`.
+
 ## 1.3.0 — 2026-12-11
 
 ### Hub 1.3
