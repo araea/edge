@@ -72,6 +72,7 @@ Keep custom priorities below 90 — `99-default.caddy` is the final 404 handler.
 | [Architecture](docs/architecture.md) | Layout, runtime paths, routing, local relay, design notes |
 | [Hub](docs/hub.md) | Hub design, status schema, icons, PWA, caching |
 | [Security](docs/security.md) | Security model, SSH, token rotation, logging |
+| [Changelog](CHANGELOG.md) | Version history |
 
 ## License
 
