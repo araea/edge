@@ -66,7 +66,7 @@ Keep custom priorities below 90 — `99-default.caddy` is the final 404 handler.
 
 ## Docs
 
-| | |
+| Document | Contents |
 | --- | --- |
 | [Operations](docs/operations.md) | Install/update, add a service, status, backups, HTTP/3, troubleshooting |
 | [Architecture](docs/architecture.md) | Layout, runtime paths, routing, local relay, design notes |
