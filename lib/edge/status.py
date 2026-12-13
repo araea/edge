@@ -118,49 +118,38 @@ def probe_tcp(port: int | None, timeout: float = 1.5) -> dict[str, Any]:
         }
 
 
-def systemctl_active(unit: str | None) -> bool | None:
-    if not unit:
-        return None
+def unit_snapshot(units: list[str]) -> dict[str, dict[str, str]]:
+    """Read all service, proxy and backup properties in a single D-Bus client."""
+    properties = "Id,Names,ActiveState,ActiveEnterTimestampMonotonic,Result,ExecMainStatus"
     try:
         result = subprocess.run(
-            [SYSTEMCTL, "is-active", "--quiet", unit],
-            timeout=4,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            [SYSTEMCTL, "show", "-p", properties, "--", *dict.fromkeys(units)],
+            timeout=4, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         )
-        return result.returncode == 0
     except (OSError, subprocess.SubprocessError):
-        return None
+        return {}
+    # systemctl separates units by a blank line. An unknown unit can give
+    # a nonzero exit status alongside valid results for the other units.
+    records = {}
+    for block in result.stdout.decode("utf-8", "replace").split("\n\n"):
+        fields = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
+        if fields.get("Id"):
+            records[fields["Id"]] = fields
+            for alias in fields.get("Names", "").split():
+                records[alias] = fields
+    return records
 
 
-def systemctl_state(unit: str | None) -> tuple[bool | None, int | None]:
-    """Return (active, start_epoch) in one systemctl call when possible."""
-    if not unit:
-        return None, None
-    try:
-        result = subprocess.run(
-            [SYSTEMCTL, "show", "-p", "ActiveState", "-p", "ActiveEnterTimestampMonotonic", unit],
-            timeout=4,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-        )
-        fields: dict[str, str] = {}
-        for line in result.stdout.decode("utf-8", "replace").splitlines():
-            key, sep, value = line.partition("=")
-            if sep:
-                fields[key.strip()] = value.strip()
-        active = fields.get("ActiveState") == "active"
-        started_at = None
-        raw = fields.get("ActiveEnterTimestampMonotonic", "")
-        if active and raw.isdigit() and int(raw) > 0:
-            try:
-                uptime = float(Path("/proc/uptime").read_text().split()[0])
-                started_at = int(time.time() - max(0.0, uptime - int(raw) / 1_000_000))
-            except (OSError, ValueError):
-                started_at = None
-        return active, started_at
-    except (OSError, subprocess.SubprocessError):
-        return None, None
+def unit_active(fields: dict[str, str]) -> bool | None:
+    state = fields.get("ActiveState")
+    return state == "active" if state else None
+
+
+def unit_started(fields: dict[str, str]) -> int | None:
+    raw = fields.get("ActiveEnterTimestampMonotonic", "")
+    if unit_active(fields) and raw.isdigit() and int(raw) > 0:
+        return int(time.time() - max(0.0, time.monotonic() - int(raw) / 1_000_000))
+    return None
 
 
 def systemctl_restart(unit: str) -> tuple[bool, str]:
@@ -178,12 +167,37 @@ def systemctl_restart(unit: str) -> tuple[bool, str]:
 
 
 def caddy_version() -> str | None:
+    # Avoid starting the Go binary on every timer tick.
+    # Follow symlink swaps and in-place replacements without a fixed TTL.
+    path = STATE_DIR / "caddy-version.json"
+    identity = None
     try:
-        result = subprocess.run([CADDY_BIN, "version"], timeout=4, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        first = result.stdout.decode("utf-8", "replace").strip().split()
-        return first[0] if first else None
+        binary = shutil.which(CADDY_BIN)
+        if binary:
+            st = os.stat(binary)
+            # Multiple in-place writes in one filesystem tick can share both
+            # timestamps. Do not cache or trust metadata during that interval.
+            if time.time_ns() - st.st_ctime_ns >= 1_000_000_000:
+                identity = [st.st_dev, st.st_ino, st.st_size, st.st_ctime_ns, st.st_mtime_ns]
+                cached = load_json(path)
+                if isinstance(cached, dict) and cached.get("identity") == identity and cached.get("version"):
+                    return cached["version"]
+    except OSError:
+        pass
+    try:
+        result = subprocess.run([CADDY_BIN, "version"], timeout=4, check=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        first = result.stdout.decode("utf-8", "replace").split()
     except (OSError, subprocess.SubprocessError):
         return None
+    if not first:
+        return None
+    if identity:
+        try:
+            write_json(path, {"identity": identity, "version": first[0]}, mode=0o600)
+        except OSError:
+            pass
+    return first[0]
 
 
 def h3_listener() -> bool:
@@ -327,7 +341,7 @@ def _version_from(data: Any) -> str | None:
     return None
 
 
-def probe_service(service: dict[str, Any]) -> dict[str, Any]:
+def probe_service(service: dict[str, Any], units: dict[str, dict[str, str]]) -> dict[str, Any]:
     sid = service["id"]
     health = service.get("health")
     health_file = service.get("health_file")
@@ -354,9 +368,10 @@ def probe_service(service: dict[str, Any]) -> dict[str, Any]:
         "unit_active": None,
         "unit_started_at": None,
     }
-    unit_active, unit_started_at = systemctl_state(service.get("unit"))
-    result["unit_active"] = unit_active
-    result["unit_started_at"] = unit_started_at
+    unit = service.get("unit")
+    fields = (units.get(unit) or units.get(f"{unit}.service", {})) if unit else {}
+    result["unit_active"] = unit_active(fields)
+    result["unit_started_at"] = unit_started(fields)
 
     if health == "self":
         result.update(status="up", code=200, latency_ms=0.0, version=VERSION, detail="静态目录", live=True)
@@ -751,30 +766,13 @@ def update_stability(results: list[dict[str, Any]], now: float) -> None:
         write_json(state_path, state, mode=0o600)
 
 
-def backup_snapshot() -> dict[str, Any]:
+def backup_snapshot(units: dict[str, dict[str, str]]) -> dict[str, Any]:
     """Expose freshness, never archive names, to the public status file."""
-    timer_active = systemctl_active("edge-backup.timer")
-    last_result = None
-    last_exit = None
-    try:
-        result = subprocess.run(
-            [SYSTEMCTL, "show", "edge-backup.service", "-p", "Result", "-p", "ExecMainStatus", "-p", "ExecMainExitTimestamp"],
-            timeout=4,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-        )
-        fields: dict[str, str] = {}
-        for line in result.stdout.decode("utf-8", "replace").splitlines():
-            key, sep, value = line.partition("=")
-            if sep:
-                fields[key.strip()] = value.strip()
-        last_result = fields.get("Result") or None
-        raw_exit = fields.get("ExecMainStatus")
-        last_exit = int(raw_exit) if raw_exit and raw_exit.isdigit() else None
-        if fields.get("ExecMainExitTimestamp"):
-            last_result = last_result or "unknown"
-    except (OSError, ValueError, subprocess.SubprocessError):
-        pass
+    timer_active = unit_active(units.get("edge-backup.timer", {}))
+    fields = units.get("edge-backup.service", {})
+    last_result = fields.get("Result") or None
+    raw_exit = fields.get("ExecMainStatus", "")
+    last_exit = int(raw_exit) if raw_exit.isdigit() else None
     archives: list[Path] = []
     try:
         archives = sorted(BACKUP_DIR.glob("edge-*.tar.zst"), key=lambda path: path.stat().st_mtime, reverse=True)
@@ -835,8 +833,10 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
     started = time.perf_counter()
     now = time.time()
     services = load_services()
+    names = [s["unit"] for s in services if s.get("unit")]
+    units = unit_snapshot([*names, "caddy.service", "edge-backup.timer", "edge-backup.service"])
     with ThreadPoolExecutor(max_workers=min(8, max(1, len(services)))) as pool:
-        results = list(pool.map(probe_service, services))
+        results = list(pool.map(lambda service: probe_service(service, units), services))
 
     uptime_up, uptime_total = update_uptime(results, now)
     update_stability(results, now)
@@ -849,7 +849,7 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
         if isinstance(url, str):
             service["url"] = url.replace("{public_ip}", ip)
 
-    caddy_active = systemctl_active("caddy.service")
+    caddy_active = unit_active(units.get("caddy.service", {}))
     tls = probe_tls(ip)
     caddy = {
         "active": caddy_active,
@@ -867,7 +867,7 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
     }
     system = system_snapshot()
     tunnel = tunnel_snapshot()
-    backup = backup_snapshot()
+    backup = backup_snapshot(units)
     latencies = [item["latency_ms"] for item in results if isinstance(item.get("latency_ms"), (int, float))]
 
     counts = {"up": 0, "degraded": 0, "down": 0, "unknown": 0}
