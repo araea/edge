@@ -1,7 +1,7 @@
 # WmsLink public relay — https://<public-ip>:8443
 #
-# Upstreams are SSH reverse tunnels from the warehouse PC (9080, primary) and
-# the GL-SFT1200 backup (9090). Both can accept a connection and then never
+# Prefer the GL-SFT1200 (9090), then the warehouse PC (9080), matching
+# loopback and wmsout. Both can accept a connection and then never
 # return data after the underlying path dies, so dial timeouts are short and
 # the guard cleans zombie sessions separately.
 #
@@ -78,7 +78,7 @@ https://{$CHX_PUBLIC_IP}:8443 {
 		header Cache-Control "no-store"
 	}
 
-	# Backup relay watchdog state (GL-SFT1200), independent of the primary.
+	# Backup relay watchdog state (warehouse PC), independent of the primary.
 	@backup_cookie {
 		path /backup /backup.json
 		header_regexp Cookie (^|;\s*)wmsk={$WMSLINK_TOKEN}(;|$)
@@ -162,7 +162,7 @@ https://{$CHX_PUBLIC_IP}:8443 {
 	@token query k={$WMSLINK_TOKEN}
 	handle @token {
 		header +Set-Cookie "wmsk={$WMSLINK_TOKEN}; Path=/; Max-Age=31536000; Secure; HttpOnly; SameSite=Lax"
-		reverse_proxy 127.0.0.1:9080 127.0.0.1:9090 {
+		reverse_proxy 127.0.0.1:9090 127.0.0.1:9080 {
 			header_up Host {http.request.host}
 			header_up X-Forwarded-Proto https
 			header_up X-Forwarded-Port 8443
@@ -183,7 +183,7 @@ https://{$CHX_PUBLIC_IP}:8443 {
 	# ---------------- cookie-authenticated browser traffic ----------------
 	@authed header_regexp Cookie (^|;\s*)wmsk={$WMSLINK_TOKEN}(;|$)
 	handle @authed {
-		reverse_proxy 127.0.0.1:9080 127.0.0.1:9090 {
+		reverse_proxy 127.0.0.1:9090 127.0.0.1:9080 {
 			header_up Host {http.request.host}
 			header_up X-Forwarded-Proto https
 			header_up X-Forwarded-Port 8443
