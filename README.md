@@ -6,6 +6,8 @@ The hub is static; the collector is a systemd timer. No extra daemon and no buil
 
 ![Araea Edge service hub — dark](docs/hub-dark.png)
 
+[Light theme](docs/hub-light.png) · [390 px mobile](docs/hub-mobile.png)
+
 ## What it does
 
 - **One owner for the edge.** This repository owns `/etc/caddy`. Apps restart their own unit;
