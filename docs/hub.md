@@ -11,21 +11,23 @@ and 320 px.
 - **Density without noise**: a five-cell overview, one table-like service list with a shared column
   header, and three compact infrastructure panels. The health ribbon sits directly above the
   service list and reserves its band while status is loading, then becomes a success, warning or
-  danger line; it does not push the list when data arrives. The 24h strip is a 24-slot timeline
-  with a visible track; the percentage is always text.
+  danger line; it does not push the list when data arrives. When a service needs attention, the
+  ribbon offers a locate action that clears filters, focuses and scrolls to that row. The 24h
+  strip is a 24-slot timeline with a visible track; the percentage is always text.
 - **Information that answers the next question**: the status column shows how long the current
   state has lasted (`稳定 4 天`, `持续 13 分钟`), the latency cell adds a restrained recent-probe
   sparkline (with 24h buckets in the payload), and the overview's availability and latency notes
   name the worst/slowest service. Backup freshness, collector duration, certificate issuer, swap
   and inode use are visible without a separate diagnostics page.
-- **Keyboard**: `/` focuses search, `r` refreshes, `Esc` clears. Filter chips are real toggle
-  buttons with live counts. Service rows are one link each; private and API-only services are
-  labelled rather than silently disabled. A visible clear button appears in the search field while
-  typing.
+- **Keyboard**: `Ctrl/⌘ K` focuses search, `Alt+R` refreshes, `Esc` clears. Enter opens the only
+  remaining result. Filter chips are real toggle buttons with live counts. Service rows are one
+  link each; private and API-only services are labelled rather than silently disabled. A visible
+  clear button appears in the search field while typing.
 - **Resilience**: the last successful `status.json` is cached in `localStorage` and painted before
   the network returns; stale, failed and offline states are distinct. Skeleton rows reserve the list
   geometry so the first load does not jump. New schema fields are optional, so an old cached payload
-  still renders.
+  still renders. Unchanged ETag/304 responses only refresh the overview and timestamps, so a
+  poll never rebuilds the service rows under the user's focus.
 - **First paint**: the saved theme is applied by a tiny inline script in `<head>` before CSS
   (`script-src` hash, verified by the installer); the rest of `app.js` is deferred. No
   layout-shifting font or image is loaded; the health band, overview foot and live chip keep their

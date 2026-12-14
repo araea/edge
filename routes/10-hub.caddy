@@ -14,7 +14,7 @@ handle @hub {
 		?X-Robots-Tag "noindex, nofollow"
 		# The boot script is inline so the saved theme applies before first paint.
 		# deploy/install.sh verifies this hash against hub/index.html before install.
-		?Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-a/rBLZxuvm9+A6QYlzJcEeiIMJWJHZeWyImtp1k1mQI='; script-src-attr 'none'; connect-src 'self'; manifest-src 'self'; font-src 'self'; media-src 'none'; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		?Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-epZ+MqkyehzQ+z9+935q3zSKqIpuHDERs0rnnaUP6zM='; script-src-attr 'none'; connect-src 'self'; manifest-src 'self'; font-src 'self'; media-src 'none'; object-src 'none'; worker-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	}
 
 	# index.html is revalidated every visit; the versioned shell is immutable.

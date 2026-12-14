@@ -7,7 +7,7 @@
   const STATUS_URL = "./status.json";
   const THEME_KEY = "edge-theme";
   const CACHE_KEY = "edge-status-v3";
-  const THEME_COLORS = { light: "#f2f6f3", dark: "#0a0f10" };
+  const THEME_COLORS = { light: "#f3f0e9", dark: "#191a1c" };
   const ICONS = new Set(["hub", "chx", "yuantian", "relay", "outbox", "globe"]);
 
   const STATUS = {
@@ -48,6 +48,7 @@
   });
 
   let latest = null;
+  let latestTag = null;
   let latestFetchedAt = 0;
   let lastFetch = 0;
   let loading = false;
@@ -124,6 +125,7 @@
   /* ------------------------------ clock ------------------------------ */
 
   function tickClock() {
+    if (document.hidden) return;
     const clock = $("clock");
     if (clock) clock.textContent = fmtClock.format(new Date());
   }
@@ -551,6 +553,14 @@
       fragment.append(li);
     });
     list.replaceChildren(fragment);
+    const target = latest?.services?.find((s) => s.status === "down")
+      || latest?.services?.find((s) => s.status !== "up");
+    const locate = $("locate");
+    locate.hidden = !target || !hasWarnings;
+    if (!locate.hidden) {
+      locate.dataset.id = target.id;
+      locate.setAttribute("aria-label", `定位到${target.name}`);
+    }
     box.hidden = false;
   }
 
@@ -1158,15 +1168,24 @@
         signal: controller.signal,
         headers: { Accept: "application/json" },
       });
-      if (response.status === 304 && latest) {
+      // The browser can turn an HTTP 304 into a 200 with a cached body.
+      // Re-evaluate freshness, but leave the service rows and their focus alone.
+      const tag = response.headers.get("ETag");
+      if (latest && (response.status === 304 || (response.ok && tag && tag === latestTag))) {
         latestFetchedAt = Date.now();
-        render(latest, { cached: false });
+        if (document.body.dataset.connection === "online") {
+          lastFetch = latestFetchedAt;
+          renderOverview(latest);
+        } else {
+          render(latest);
+        }
         return;
       }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       if (!validPayload(data)) throw new Error("状态数据格式异常");
       latestFetchedAt = Date.now();
+      latestTag = tag;
       writeCache(data, latestFetchedAt);
       render(data, { cached: false });
       const net = $("net-state");
@@ -1208,15 +1227,15 @@
   }
 
   function onKeydown(event) {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.defaultPrevented || event.isComposing || event.shiftKey) return;
     const target = event.target;
     const editable = target instanceof Element && target.closest("input, textarea, select, [contenteditable='true']");
-    if (event.key === "/" && !editable) {
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key === "k") {
       event.preventDefault();
       focusSearch();
       return;
     }
-    if (event.key === "r" && !editable) {
+    if (event.altKey && !event.metaKey && !event.ctrlKey && event.code === "KeyR" && !editable) {
       event.preventDefault();
       refresh();
       return;
@@ -1242,6 +1261,15 @@
 
     $("theme")?.addEventListener("click", toggleTheme);
     $("refresh")?.addEventListener("click", refresh);
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) setText("search-kbd", "⌘ K");
+    $("locate").addEventListener("click", (event) => {
+      const entry = cards.get(event.currentTarget.dataset.id);
+      if (!entry) return;
+      if (entry.row.hidden) clearFilters();
+      if (!entry.link.href) entry.link.tabIndex = -1;
+      entry.link.focus({ preventScroll: true });
+      entry.link.scrollIntoView({ block: "center" });
+    });
     $("clear-filter")?.addEventListener("click", () => {
       clearFilters();
       focusSearch();
@@ -1255,10 +1283,17 @@
       };
       search.addEventListener("input", onSearch);
       search.addEventListener("search", onSearch);
+      search.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || event.isComposing) return;
+        const links = document.querySelectorAll(".service-row:not([hidden]) a.service-link");
+        if (links.length === 1 && query) links[0].click();
+      });
     }
 
     $("search-clear")?.addEventListener("click", () => {
-      clearFilters();
+      search.value = "";
+      query = "";
+      applyFilters();
       focusSearch();
     });
 
@@ -1291,7 +1326,7 @@
     if (themeMedia.addEventListener) themeMedia.addEventListener("change", onSchemeChange);
     else themeMedia.addListener(onSchemeChange);
 
-    clearLegacyChxShell();
+    unregisterLegacyRootWorker();
     updateSearchClear();
     const cached = readCache();
     if (cached) {
@@ -1309,7 +1344,10 @@
     }, REFRESH_MS);
   }
 
-  function clearLegacyChxShell() {
+  // CHX used to live at / and registered a root-scope service worker. Remove
+  // that worker so it cannot serve a stale CHX shell for the hub, but leave its
+  // caches alone: current CHX caches share the same prefix and belong to /chx/.
+  function unregisterLegacyRootWorker() {
     if (!("serviceWorker" in navigator)) return;
     navigator.serviceWorker
       .getRegistrations()
@@ -1322,12 +1360,6 @@
         });
       })
       .catch(() => {});
-    if ("caches" in window) {
-      caches
-        .keys()
-        .then((keys) => Promise.all(keys.filter((key) => key.startsWith("chx-cockpit-shell-")).map((key) => caches.delete(key))))
-        .catch(() => {});
-    }
   }
 
   if (document.readyState === "loading") {

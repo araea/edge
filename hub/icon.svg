@@ -1,27 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Araea 服务台">
-  <defs>
-    <linearGradient id="tile" x1="38" y1="18" x2="474" y2="494" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#183331"/>
-      <stop offset=".52" stop-color="#0d1c1d"/>
-      <stop offset="1" stop-color="#070c0d"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="256" cy="238" r="214" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#2fe0c5" stop-opacity=".2"/>
-      <stop offset=".62" stop-color="#2fe0c5" stop-opacity=".055"/>
-      <stop offset="1" stop-color="#2fe0c5" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="mark" x1="132" y1="408" x2="386" y2="100" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#39c4b0"/>
-      <stop offset=".52" stop-color="#8df4e3"/>
-      <stop offset="1" stop-color="#e2fffa"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="116" fill="url(#tile)"/>
-  <rect x="1" y="1" width="510" height="510" rx="115" fill="none" stroke="#2c4a48" stroke-width="2"/>
-  <circle cx="256" cy="246" r="206" fill="url(#glow)"/>
-  <g fill="none" stroke="url(#mark)" stroke-width="36" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M127 402 256 106l129 296"/>
-    <path d="M181 302h150"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 32 32" role="img" aria-label="Araea 服务台">
+  <rect width="32" height="32" rx="8" fill="#30363d"/>
+  <g transform="scale(1)">
+  <path d="M7 24 14.4 8.8Q16 5.2 17.6 8.8L25 24M10.25 17H21.75" fill="none" stroke="#faf6eb" stroke-width="3.1" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="16" cy="23.5" r="2.25" fill="#eaae78"/>
   </g>
-  <circle cx="256" cy="404" r="20" fill="#eafffb"/>
 </svg>
