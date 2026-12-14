@@ -437,11 +437,23 @@ def probe_service(service: dict[str, Any], units: dict[str, dict[str, str]]) -> 
         detail = _detail_from(health_data)
         if accept_any and result["code"] == 404:
             detail = "监听正常"
-        if isinstance(health_data, dict):
+        # A source-dashboard share can disappear without the app being unhealthy:
+        # users cannot fix it and the app already hides the affected content.
+        # Keep compatibility with older CHX builds that still report shareIssue.
+        share_only = (
+            isinstance(health_data, dict)
+            and bool(health_data.get("shareIssue"))
+            and not health_data.get("failures")
+        )
+        if share_only:
+            result["detail"] = None
+        elif isinstance(health_data, dict):
             flag = str(health_data.get("status", "")).lower()
-            if health_data.get("ok") is False or health_data.get("alive") is False or flag in ("partial", "degraded", "offline") or health_data.get("shareIssue"):
+            if health_data.get("ok") is False or health_data.get("alive") is False or flag in ("partial", "degraded", "offline"):
                 result["status"] = "degraded"
-        result["detail"] = detail
+            result["detail"] = detail
+        else:
+            result["detail"] = detail
     else:
         result["status"] = "degraded"
         result["detail"] = (
