@@ -1,7 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 32 32" role="img" aria-label="Araea 服务台">
-  <rect width="32" height="32" rx="0" fill="#30363d"/>
-  <g transform="translate(16 16) scale(.84) translate(-16 -16)">
-  <path d="M7 24 14.4 8.8Q16 5.2 17.6 8.8L25 24M10.25 17H21.75" fill="none" stroke="#faf6eb" stroke-width="3.1" stroke-linejoin="round" stroke-linecap="round"/>
-  <circle cx="16" cy="23.5" r="2.25" fill="#eaae78"/>
+  <rect width="32" height="32" fill="#11151c"/>
+  <g transform="translate(16 16) scale(0.8) translate(-16 -16)">
+    <path d="M7.9 24.3 14.75 8.3c0.55-1.3 1.95-1.3 2.5 0l6.85 16" fill="none" stroke="#f4f7fb" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M10.8 18.1h10.4" fill="none" stroke="#f4f7fb" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="16" cy="18.1" r="2.1" fill="#7dd3fc"/>
   </g>
 </svg>

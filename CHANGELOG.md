@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.1 — 2026-12-27
+
+- 重绘品牌徽标：奥黑圆角方牌 + 1px 内描边 + 白色几何 A 与冰蓝信号节点；同步 favicon、Apple
+  Touch、PWA 192/512、maskable、monochrome 与 Safari mask-icon，与 CHX Cockpit v9.0.1 统一家族识别。
+- 运行底座与交互保持 v2.0.0 的编辑式仪器布局；文档截图重新生成。
+- 与 CHX Cockpit v9.0.1 配套部署。
+
 ## 2.0.0 — 2026-12-27
 
 - 「少即是多」重构服务台：以 shadcn/ui v4 的 OKLCH 语义 token、radius 派生与 `data-slot` /

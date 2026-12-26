@@ -11,6 +11,7 @@ hairlines, tabular figures and 9–10 px mono micro labels. Readable sources liv
 serves plain static files. WCAG 2.2 AA contrast, focus, reflow and reduced-motion / transparency /
 contrast / forced-colors handling are built in.
 
+- **Monogram**: obsidian rounded tile, 1px inner hairline, white geometric A and an ice-blue signal node shared with CHX; regenerated favicon / Apple Touch / PWA 192/512 / maskable / monochrome / Safari mask icons.
 - **Density without noise**: a compact title + 5/5 score hero, one five-cell statistics strip with
   hairline separators, a slim health ribbon, one table-like service list with a shared column header
   and three understated infrastructure panels. 1440×1000 fits the whole page (~1006 px vs 1419 px
