@@ -5,3 +5,4 @@ hub/status.json
 
 # local preview / test assets
 .dev/
+node_modules/

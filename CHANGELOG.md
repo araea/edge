@@ -1,10 +1,26 @@
+# Changelog
+
+## 2.0.0 — 2026-12-27
+
+- 「少即是多」重构服务台：以 shadcn/ui v4 的 OKLCH 语义 token、radius 派生与 `data-slot` /
+  `data-state` 约定为核心，重写为编辑式仪器风格——暖纸浅色 / 奥黑深色双主题、1160px 单栏、
+  大标题 + 5/5 评分、五格事实条、瘦身告警条、扁平服务表与三列运行底座。桌面整页高度
+  1419px → 1006px，1440×1000 一屏读完。
+- 性能：资源压缩（HTML 19.7→17.5KB，CSS 53.2→26.3KB，JS 52.6→30.4KB；gzip 29.1→21.3KB），
+  DCL 97→44ms，load 169→48ms，FCP 248→72ms，JS heap 2.08→1.15MB，搜索/过滤保持亚毫秒。
+- 主题切换保留圆形 View Transition，新增 `prefers-reduced-motion / transparency / contrast`、
+  forced-colors 与 print 降级；深浅双主题自动化对比度审计 0 失败。
+- 服务行按需更新、24h 柱条与迷你曲线本地绘制、缓存与 ETag 304 增量刷新、告警定位不丢焦点；
+  PWA 图标 / manifest 哈希与 CSP 内联脚本哈希契约保持，安装器校验通过。
+- 可读源码移入 `hub-src/`，`npm run build` 使用 esbuild + html-minifier-terser 生成 `hub/`；
+  服务器仍然只托管静态文件，无运行时依赖、无构建步骤。
+- 与 CHX Cockpit v9.0.0 共享同一套 shadcn token 与编辑式仪器语言。
+
 ## 1.5.1 — 2026-12-14
 
 - 服务台不再因为 CHX 源看板分享失效而降级：健康探测只把真正的请求失败计为异常。只有分享
   问题、没有 `failures` 的旧版 CHX 也按在线处理，并清空该条详情，避免页面出现分享失效文案。
 - 与 CHX v5.0.3 配套；状态 schema、服务卡布局与收集频率不变。
-
-# Changelog
 
 ## 1.5.0 — 2026-12-14
 

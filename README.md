@@ -15,8 +15,9 @@ The hub is static; the collector is a systemd timer. No extra daemon and no buil
 - **Browser token exchange.** `?k=` plants the `wmsk` cookie and redirects to a clean URL;
   API clients get the cookie from a local response, so bootstrap works while the tunnel is down.
   The token lives in `/etc/caddy/edge.env` (0600), never in the Caddyfile.
-- **Service hub at `/`.** Live status, latency with a recent-probe sparkline, 24-hour availability,
-  tunnel state, certificate expiry, disk, memory and load. Public and secret-free.
+- **Service hub at `/`.** Editorial instrument redesign on shadcn/ui v4 OKLCH tokens: live status,
+  latency sparkline, 24h availability, tunnel state, certificate expiry, host resources, theme
+  toggle and PWA in a compact 1160 px page. Public and secret-free.
 - **Health collector.** Probes every 30 seconds, keeps an hourly ring, restarts a unit after three
   consecutive liveness failures, and distinguishes a stale data source from a dead process.
 - **Backups.** Daily at 03:40: a consistent SQLite copy via `backup()`, config, secrets, unit files

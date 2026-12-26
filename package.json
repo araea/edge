@@ -1,0 +1,13 @@
+{
+  "name": "araea-edge",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-hub.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "html-minifier-terser": "^8.0.0"
+  }
+}
