@@ -33,6 +33,7 @@
   let latestFetchedAt = 0;
   let lastFetch = 0;
   let loading = false;
+  let refreshFailures = 0;
   let cards = new Map();
   let serviceData = new Map();
   let signature = null;
@@ -41,6 +42,7 @@
   let lastStateKey = "";
   let lastAnnouncement = "";
   let clockTimer = 0;
+  let refreshTimer = 0;
 
   /* theme */
   const safeRead = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -431,7 +433,19 @@
       strip.append(bar);
     }
     row.dataset.id = service.id;
-    return { row, link };
+    return { row, link, fieldSignature: null };
+  }
+  // Only fields consumed by updateCard belong here. Keeping this list explicit
+  // makes the hot refresh path cheap while still updating every visible value
+  // when a probe result changes.
+  const CARD_FIELDS = [
+    "id", "status", "url", "public", "auth", "icon", "name", "desc", "path", "detail",
+    "unit_active", "state_age_s", "unit", "kind", "version", "latency_ms", "uptime_24h",
+    "latency_recent", "latency_buckets", "latency_24h_ms", "latency_p95_ms", "uptime_buckets",
+    "uptime_reference_at",
+  ];
+  function cardFieldSignature(service) {
+    return JSON.stringify(CARD_FIELDS.map((field) => service?.[field] ?? null));
   }
   function stateNote(service) {
     if (service.unit_active === false) return { text: "unit 未运行", tone: "danger" };
@@ -603,7 +617,11 @@
     services.forEach((service) => {
       serviceData.set(service.id, service);
       const entry = cards.get(service.id);
-      if (entry) updateCard(entry, service);
+      if (!entry) return;
+      const nextFieldSignature = cardFieldSignature(service);
+      if (entry.fieldSignature === nextFieldSignature) return;
+      entry.fieldSignature = nextFieldSignature;
+      updateCard(entry, service);
     });
     applyFilters();
   }
@@ -678,12 +696,13 @@
     const caddy = data.caddy || {};
     const tunnel = data.tunnel || {};
     setText("system-host", system.host || "—");
-    const cpu = num(system.cpu) || 1;
+    const cpu = num(system.cpu);
     const load = num(system.load1);
-    const loadPct = load === null ? 0 : clamp((load / cpu) * 100);
+    const validCpu = cpu !== null && cpu > 0;
+    const loadPct = load === null || !validCpu ? null : clamp((load / cpu) * 100);
     setText("system-load-value", load === null ? "—" : load.toFixed(2));
-    setText("system-load-note", `${cpu} 核`);
-    setGauge($("gauge-load"), loadPct, toneForPct(loadPct, 70, 90), `1 分钟负载 ${load === null ? "未知" : load.toFixed(2)}，共 ${cpu} 核`);
+    setText("system-load-note", validCpu ? `${cpu} 核` : "核心数未知");
+    setGauge($("gauge-load"), loadPct, toneForPct(loadPct, 70, 90), `1 分钟负载 ${load === null ? "未知" : load.toFixed(2)}，共 ${validCpu ? `${cpu} 核` : "核心数未知"}`);
     const memPct = num(system.mem_pct);
     setText("system-mem-value", memPct === null ? "—" : `${Math.round(memPct)}%`);
     setText("system-mem-note", system.mem_used ? `${bytes(system.mem_used)} 已用` : "—");
@@ -773,7 +792,7 @@
     const services = Array.isArray(data.services) ? data.services : [];
     const counts = data.summary || {};
     const caddyState = data.caddy?.status;
-    const alertTone = (num(counts.down) || 0) > 0 || (caddyState && caddyState !== "up") ? "danger" : "warning";
+    const alertTone = (num(counts.down) || 0) > 0 || caddyState === "down" ? "danger" : "warning";
     const unknownCount = num(counts.unknown) || 0;
     const totalCount = num(counts.total) ?? services.length;
     const successInfo = totalCount === 0 ? { title: "尚无服务", text: "用 edge add 添加第一个服务", tone: "neutral" }
@@ -811,6 +830,8 @@
   /* fetch lifecycle */
   function setBusy(busy) {
     loading = busy;
+    const main = $("main");
+    if (main) main.setAttribute("aria-busy", busy ? "true" : "false");
     const button = $("refresh");
     if (button) {
       button.classList.toggle("is-busy", busy);
@@ -883,6 +904,7 @@
   async function refresh() {
     if (loading) return;
     if (navigator.onLine === false) { setOfflineUI(); return; }
+    stopRefreshTimer();
     setBusy(true);
     if (!latest) setLiveChip("读取中", "neutral");
     const controller = new AbortController();
@@ -891,6 +913,7 @@
       const response = await fetch(STATUS_URL, { cache: "no-cache", credentials: "same-origin", signal: controller.signal, headers: { Accept: "application/json" } });
       const tag = response.headers.get("ETag");
       if (latest && (response.status === 304 || (response.ok && tag && tag === latestTag))) {
+        refreshFailures = 0;
         latestFetchedAt = Date.now();
         if (document.body.dataset.connection === "online") { lastFetch = latestFetchedAt; renderOverview(latest); }
         else render(latest);
@@ -899,22 +922,50 @@
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       if (!validPayload(data)) throw new Error("状态数据格式异常");
+      refreshFailures = 0;
       latestFetchedAt = Date.now();
       latestTag = tag;
       writeCache(data, latestFetchedAt);
       render(data, { cached: false });
       const net = $("net-state");
       if (net) net.hidden = true;
-    } catch (error) { fail(error); }
+    } catch (error) {
+      refreshFailures = Math.min(refreshFailures + 1, 3);
+      fail(error);
+    }
     finally {
       clearTimeout(timeout);
       setBusy(false);
       const liveChip = $("live-chip");
       if (liveChip) liveChip.dataset.loading = "false";
+      const retryDelay = Math.min(60_000, REFRESH_MS * (2 ** Math.min(refreshFailures, 2)));
+      scheduleRefresh(retryDelay);
     }
   }
 
   /* events */
+  function stopRefreshTimer() {
+    if (!refreshTimer) return;
+    clearTimeout(refreshTimer);
+    refreshTimer = 0;
+  }
+  function scheduleRefresh(delay = REFRESH_MS) {
+    stopRefreshTimer();
+    if (document.visibilityState !== "visible" || navigator.onLine === false) return;
+    refreshTimer = setTimeout(() => {
+      refreshTimer = 0;
+      refresh();
+    }, Math.max(0, delay));
+  }
+  function startClock() {
+    if (clockTimer) return;
+    clockTimer = setInterval(tickClock, 1000);
+  }
+  function stopClock() {
+    if (!clockTimer) return;
+    clearInterval(clockTimer);
+    clockTimer = 0;
+  }
   function focusSearch() {
     const search = $("service-search");
     if (!search) return;
@@ -941,6 +992,7 @@
     const target = event.target;
     const editable = target instanceof Element && target.closest("input, textarea, select, [contenteditable='true']");
     if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key === "k") { event.preventDefault(); focusSearch(); return; }
+    if (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey && !editable) { event.preventDefault(); focusSearch(); return; }
     if (event.altKey && !event.metaKey && !event.ctrlKey && event.code === "KeyR" && !editable) { event.preventDefault(); refresh(); return; }
     if (event.key === "Escape" && target === $("service-search")) {
       const search = $("service-search");
@@ -951,7 +1003,7 @@
   function init() {
     applyTheme(storedTheme() || systemTheme());
     tickClock();
-    clockTimer = setInterval(() => { if (!document.hidden) tickClock(); }, 1000);
+    startClock();
     $("theme")?.addEventListener("click", toggleTheme);
     $("refresh")?.addEventListener("click", refresh);
     if (/Mac|iPhone|iPad/.test(navigator.platform)) setText("search-kbd", "⌘ K");
@@ -987,9 +1039,14 @@
     document.addEventListener("keydown", onKeydown);
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
-        if (!clockTimer) clockTimer = setInterval(tickClock, 1000);
+        startClock();
         tickClock();
-        if (Date.now() - lastFetch > REFRESH_MS) refresh();
+        const age = lastFetch ? Date.now() - lastFetch : Infinity;
+        if (age > REFRESH_MS) refresh();
+        else scheduleRefresh(REFRESH_MS - age);
+      } else {
+        stopClock();
+        stopRefreshTimer();
       }
     });
     window.addEventListener("online", () => { const net = $("net-state"); if (net) net.hidden = true; refresh(); });
@@ -1011,7 +1068,6 @@
       renderSkeletons();
     }
     refresh();
-    setInterval(() => { if (document.visibilityState === "visible" && navigator.onLine !== false) refresh(); }, REFRESH_MS);
   }
   function unregisterLegacyRootWorker() {
     if (!("serviceWorker" in navigator)) return;

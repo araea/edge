@@ -399,3 +399,195 @@ h2 { margin: 0; font-size: 11px; font-weight: 640; letter-spacing: 0.13em; text-
   .site-header, .toolbar, .alert-locate, .icon-button, .site-footer { display: none; }
   body { background: #fff; color: #000; }
 }
+
+/* 2027 surface system
+   A compact observatory layout with expressive tonal surfaces.  The base rules
+   above keep the semantic contract intact while these tokens tune the visual
+   hierarchy for the current dashboard. */
+:root {
+  --radius: 1rem;
+  --radius-sm: .625rem;
+  --radius-md: .875rem;
+  --radius-lg: 1.25rem;
+  --surface-1: color-mix(in oklch, var(--card) 92%, transparent);
+  --surface-2: color-mix(in oklch, var(--card) 74%, transparent);
+  --surface-3: color-mix(in oklch, var(--card) 58%, transparent);
+  --surface-hover: color-mix(in oklch, var(--primary) 8%, var(--card));
+  --shadow-1: 0 1px 2px color-mix(in oklch, var(--foreground) 6%, transparent), 0 12px 32px color-mix(in oklch, var(--foreground) 4%, transparent);
+  --shadow-2: 0 16px 48px color-mix(in oklch, var(--foreground) 10%, transparent), inset 0 1px 0 color-mix(in oklch, white 9%, transparent);
+}
+
+[data-theme="dark"] {
+  --background: oklch(.12 .018 252);
+  --foreground: oklch(.94 .018 220);
+  --card: oklch(.18 .025 248);
+  --popover: oklch(.21 .028 248);
+  --muted: oklch(.235 .022 248);
+  --muted-foreground: oklch(.72 .018 230);
+  --subtle: oklch(.61 .016 230);
+  --accent: oklch(.245 .035 210);
+  --accent-foreground: oklch(.96 .015 210);
+  --primary: oklch(.79 .145 185);
+  --primary-foreground: oklch(.15 .03 220);
+  --primary-soft: oklch(.79 .145 185 / 14%);
+  --border: oklch(1 0 0 / 10%);
+  --border-strong: oklch(1 0 0 / 20%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(.79 .145 185 / 78%);
+  --glow: oklch(.62 .12 185 / 12%);
+  --surface-1: color-mix(in oklch, var(--card) 93%, transparent);
+  --surface-2: color-mix(in oklch, var(--card) 78%, transparent);
+  --surface-3: color-mix(in oklch, var(--card) 58%, transparent);
+  --surface-hover: color-mix(in oklch, var(--primary) 11%, var(--card));
+  --shadow-1: 0 1px 2px #0008, 0 14px 38px #0004;
+  --shadow-2: 0 18px 52px #0007, inset 0 1px 0 #fff1;
+}
+
+body {
+  background-image:
+    radial-gradient(900px 520px at 82% -16%, var(--glow), transparent 68%),
+    radial-gradient(700px 460px at -12% 30%, color-mix(in oklch, var(--primary) 4%, transparent), transparent 72%);
+  background-size: auto;
+}
+
+.site-header {
+  height: 64px;
+  border-bottom-color: color-mix(in oklch, var(--border) 72%, transparent);
+  background: color-mix(in oklch, var(--background) 84%, transparent);
+}
+.header-in { max-width: 1240px; padding-inline: 32px; }
+.brand-mark { width: 32px; height: 32px; border-radius: 10px; box-shadow: 0 0 0 1px var(--border), 0 6px 16px color-mix(in oklch, var(--primary) 18%, transparent); }
+.brand-name { font-size: 15px; }
+.brand-page { font-size: 11.5px; }
+.header-actions { gap: 8px; }
+.live-chip, .net-chip { height: 28px; border-radius: 999px; padding-inline: 10px; }
+.icon-button { width: 34px; height: 34px; border-radius: 11px; }
+.icon-button:active { transform: scale(.94); }
+
+.page { max-width: 1240px; padding-inline: 32px; }
+.hero {
+  margin-top: 20px;
+  padding: clamp(22px, 3vw, 32px);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background:
+    linear-gradient(125deg, color-mix(in oklch, var(--primary) 8%, var(--card)) 0%, var(--surface-1) 48%, var(--surface-2) 100%);
+  box-shadow: var(--shadow-2);
+  overflow: clip;
+  position: relative;
+  isolation: isolate;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  right: -110px;
+  top: -150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in oklch, var(--primary) 14%, transparent), transparent 68%);
+  pointer-events: none;
+  z-index: -1;
+}
+.hero-grid { padding-bottom: 22px; }
+.eyebrow { font-size: 10px; letter-spacing: .16em; }
+h1 { font-size: clamp(42px, 5vw, 58px); letter-spacing: -.065em; }
+.meta-line { font-size: 12px; margin-top: 10px; }
+.score-number { font-size: clamp(56px, 7vw, 76px); }
+.score-track { gap: 4px; margin-top: 10px; }
+.score-track span { width: 24px; height: 5px; }
+.stats { border-top-color: color-mix(in oklch, var(--foreground) 55%, transparent); border-bottom-color: var(--border); }
+.stat { padding-block: 13px 12px; }
+.stat dd { font-size: 21px; }
+.hero-foot { padding-top: 11px; }
+
+.alert {
+  margin: 14px 0 28px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in oklch, var(--success) 28%, transparent);
+  border-left-width: 3px;
+  border-radius: 12px;
+  box-shadow: var(--shadow-1);
+}
+.alert[data-tone="warning"] { border-color: color-mix(in oklch, var(--warning) 38%, transparent); border-left-color: var(--warning); }
+.alert[data-tone="danger"] { border-color: color-mix(in oklch, var(--danger) 38%, transparent); border-left-color: var(--danger); }
+
+.section { content-visibility: auto; contain-intrinsic-size: auto 420px; }
+.section-head { margin-bottom: 2px; }
+h2 { font-size: 15px; letter-spacing: -.012em; text-transform: none; color: var(--foreground); }
+.section-title::before { content: ""; width: 4px; height: 18px; border-radius: 99px; background: var(--primary); box-shadow: 0 0 14px color-mix(in oklch, var(--primary) 35%, transparent); }
+.section-note { font-size: 10.5px; }
+.toolbar { margin-top: 12px; }
+.search { height: 38px; width: min(380px, 100%); border-radius: 11px; background: var(--surface-1); box-shadow: inset 0 1px 0 color-mix(in oklch, white 4%, transparent); }
+.filters { border-radius: 12px; padding: 4px; background: var(--surface-3); }
+.filter { height: 28px; padding-inline: 11px; border-radius: 8px; }
+
+.service-table {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+.service-head, .service-link { padding-inline: 16px; margin-inline: 0; }
+.service-head { height: 34px; border-bottom-color: var(--border); padding-inline: 16px; }
+.service-row { border-bottom-color: var(--border); }
+.service-link { min-height: 62px; border-radius: 0; transition: background .18s var(--ease-out), transform .18s var(--ease-out); }
+.service-link:hover { background: var(--surface-hover); }
+.service-link:active { transform: scale(.998); }
+.service-main { gap: 12px; }
+.service-icon { width: 36px; height: 36px; border-radius: 11px; color: var(--primary); background: color-mix(in oklch, var(--primary) 8%, var(--card)); }
+.service-name { font-size: 13.5px; }
+.service-desc { font-size: 10.8px; }
+.status-pill { height: 22px; border-radius: 999px; padding-inline: 8px; }
+.service-action { font-weight: 600; }
+
+#infra { margin-top: 28px; }
+.panels { gap: 16px; margin-top: 12px; }
+.panel { padding: 16px 17px 12px; border-radius: 18px; background: var(--surface-1); box-shadow: var(--shadow-1); transition: border-color .18s, transform .18s var(--ease-out), box-shadow .18s; }
+.panel:hover { border-color: color-mix(in oklch, var(--primary) 35%, var(--border)); transform: translateY(-2px); box-shadow: var(--shadow-2); }
+.panel-head { margin-bottom: 12px; }
+.panel-icon { width: 28px; height: 28px; border-radius: 9px; color: var(--primary); background: color-mix(in oklch, var(--primary) 8%, var(--muted)); }
+.panel-head h3 { font-size: 12.5px; }
+.metric-row { min-height: 22px; }
+.panel-foot { margin-top: 10px; padding-top: 9px; }
+
+.site-footer { max-width: 1240px; padding-inline: 32px; margin-top: 28px; }
+
+@media (max-width: 760px) {
+  .site-header { height: 58px; }
+  .header-in, .page, .site-footer { padding-inline: 18px; }
+  .hero { margin-top: 14px; padding: 20px 18px 16px; border-radius: 20px; }
+  .hero-grid { gap: 16px; }
+  .stats { margin-inline: -18px; padding-inline: 18px; }
+  .alert { margin-bottom: 22px; }
+  .service-table { border-radius: 16px; }
+  .service-link { padding-inline: 12px; }
+  .panels { gap: 12px; }
+  .panel:hover { transform: none; box-shadow: var(--shadow-1); }
+}
+@media (max-width: 480px) {
+  .brand-mark { width: 30px; height: 30px; }
+  .brand-name { font-size: 14px; }
+  .hero { padding-top: 18px; }
+  h1 { font-size: 40px; }
+  .score-number { font-size: 42px; }
+  .stats { margin-inline: -18px; }
+  .stat { padding-inline: 10px; }
+  .stat:nth-child(odd) { padding-left: 0; }
+  .stat:nth-child(even) { padding-right: 0; }
+  .service-table { margin-inline: -1px; }
+}
+
+/* Small labels sit on muted surfaces and still need readable contrast. */
+.service-path,
+.search kbd { color: var(--muted-foreground); }
+
+/* Keep the print contract after the expressive surface overrides. */
+@media print {
+  .site-header, .toolbar, .alert-locate, .icon-button, .site-footer { display: none; }
+  body { background: #fff; color: #000; }
+  .hero, .service-table, .panel { box-shadow: none; background: #fff; border-color: #999; }
+}

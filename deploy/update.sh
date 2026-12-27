@@ -3,6 +3,16 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# The server receives only the production tree. Build and verify the static
+# hub before archiving so a source/asset mismatch can never be deployed.
+if [ -f package.json ] && command -v npm >/dev/null 2>&1; then
+	npm run build >/dev/null
+	if ! git diff --quiet -- hub; then
+		echo "edge update: hub 产物与提交不一致，请先提交 npm run build 的结果" >&2
+		exit 1
+	fi
+fi
+
 target=${1:?Usage: deploy/update.sh SSH_HOST [GIT_REF]}
 revision=$(git rev-parse --verify "${2:-HEAD}^{commit}")
 archive=$(mktemp)

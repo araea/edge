@@ -3,9 +3,9 @@
 ## Design
 
 The hub is still an intentionally static shell: no framework, no web font, no extra process, and no
-runtime dependency. v2.0 rebuilds it around the **shadcn/ui v4 token contract** (OKLCH semantic
+runtime dependency. v2.1 extends the **shadcn/ui v4 token contract** (OKLCH semantic
 colours, `--radius` scale, `data-slot` / `data-state` conventions, paired light/dark tokens) in an
-editorial-instrument layout: warm paper light mode, obsidian dark mode, 1160 px measure, 1 px
+adaptive signal-surface layout: warm paper light mode, obsidian dark mode, 1240 px measure, 1 px
 hairlines, tabular figures and 9–10 px mono micro labels. Readable sources live in `hub-src/`;
 `npm run build` minifies them into `hub/` with esbuild + html-minifier-terser. The server still
 serves plain static files. WCAG 2.2 AA contrast, focus, reflow and reduced-motion / transparency /
@@ -14,22 +14,25 @@ contrast / forced-colors handling are built in.
 - **Monogram**: obsidian rounded tile, 1px inner hairline, white geometric A and an ice-blue signal node shared with CHX; regenerated favicon / Apple Touch / PWA 192/512 / maskable / monochrome / Safari mask icons.
 - **Density without noise**: a compact title + 5/5 score hero, one five-cell statistics strip with
   hairline separators, a slim health ribbon, one table-like service list with a shared column header
-  and three understated infrastructure panels. 1440×1000 fits the whole page (~1006 px vs 1419 px
-  before). The health ribbon becomes success / warning / danger in place, and its locate action
+  and three understated infrastructure panels. 1440×1000 shows the complete overview and service
+  table, while the full page is about 1293 px. The health ribbon becomes success / warning / danger
+  in place, and its locate action
   clears filters, focuses and scrolls to the first service needing attention. The 24h strip is a
   24-slot timeline; the percentage is always text.
 - **Information that answers the next question**: the status column shows how long the current
   state has lasted (`稳定 4 天`, `持续 13 分钟`), latency adds a restrained recent-probe sparkline,
   and the overview notes name the worst / slowest service. Backup freshness, collector duration,
   certificate issuer, swap and inode use are visible without a separate diagnostics page.
-- **Keyboard**: `Ctrl/⌘ K` focuses search, `Alt+R` refreshes, `Esc` clears, Enter opens the only
+- **Keyboard**: `/` and `Ctrl/⌘ K` focus search, `Alt+R` refreshes, `Esc` clears, Enter opens the only
   remaining result. Filters are real toggle buttons with live counts; service rows are one link
   each; private and API-only services are labelled rather than silently disabled. A clear button
   appears in the search field while typing.
 - **Resilience**: the last successful `status.json` is cached in `localStorage` and painted before
   the network returns; stale, failed and offline states are distinct. Skeleton rows reserve list
   geometry. Unchanged ETag/304 responses only refresh the overview and timestamps, so a poll never
-  rebuilds rows under focus.
+  rebuilds rows under focus. A visible-page scheduler replaces the old repeating timer, and hidden
+  pages stop both the clock and network refresh. Network errors back off to 30 and 60 seconds, then
+  return to the normal 15-second cadence after recovery.
 - **First paint**: the saved theme is applied by a tiny inline script in `<head>` before CSS
   (`script-src` hash verified by the installer); the deferred script touches each node only when a
   value changes. No layout-shifting font or image is loaded. Theme toggle uses a circular View
@@ -41,10 +44,11 @@ contrast / forced-colors handling are built in.
   `aria-label`; focus is visible on every control; reduced-motion, reduced-transparency,
   increased-contrast, forced-colors and print styles are handled. Automated contrast audit passes
   with zero failures in both themes.
-- **Measured** (local headless Chrome): HTML 19.7 → 17.5 KB, CSS 53.2 → 26.3 KB, JS 52.6 → 30.4 KB
-  (gzip 29.1 → 21.3 KB); DCL 97 → 44 ms, load 169 → 48 ms, FCP 248 → 72 ms; JS heap 2.08 → 1.15 MB;
-  search filtering ~0.4 → ~0.2 ms. Still served by the same Caddy process and 30-second
-  `edge-status.timer`; no daemon or server-side build step was added.
+- **Measured** (local headless Chrome): compared with 2.0.1, the 2.1.0 shell reduced DCL from 115.6
+  to 88.1 ms, FCP from 372 to 356 ms and CLS from 0.00210 to 0.00059. The asset budget remains
+  below 18 KB HTML, 34 KB CSS and 32 KB JavaScript before transfer compression. Still served by
+  the same Caddy process and 30-second `edge-status.timer`; no daemon or server-side build step was
+  added.
 
 ## Public data
 
