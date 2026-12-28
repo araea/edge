@@ -197,7 +197,7 @@ four-point star as the signal node. All masters live in `hub-src/`:
 
 | Master | Purpose |
 | --- | --- |
-| `icon.svg` | 512 px full-bleed night tile + gradient A + gold star. |
+| `icon.svg` | 512 px full-bleed night tile + gradient A + gold star (mark scaled 0.90 for breathing room; header renders it at 28 px). |
 | `favicon.svg` | 32-unit grid re-draw with a slightly bolder A and a larger star so 16 px browser tabs stay crisp. |
 | `icon-maskable.svg` | Full-bleed tile and auroras; the mark block is wrapped in `<!--mark:start-->…<!--mark:end-->` and scaled 0.80. `generate-icons.py` renders the same master with that block removed and diffs it against the full render, asserting every mark pixel lies inside the 40 % safe-zone circle (measured max radius 39.0 % ≤ 40 %; negative controls at 0.95 / 1.0 fail as expected). |
 | `icon-monochrome.svg` | White A + four-point star silhouette on transparency (same 0.80 safe scaling) for Android 13+ themed icons. |

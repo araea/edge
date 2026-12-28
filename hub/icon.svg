@@ -40,10 +40,12 @@
   <rect width="512" height="512" fill="url(#aurora1)"/>
   <rect width="512" height="512" fill="url(#aurora2)"/>
   <rect width="512" height="512" fill="url(#aurora3)"/>
-  <g fill="none" stroke="url(#mark)" stroke-width="60" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M120 428 256 94l136 334"/>
-    <path d="M184 310h144"/>
+  <g transform="translate(256 256) scale(.9) translate(-256 -256)">
+    <g fill="none" stroke="url(#mark)" stroke-width="60" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M120 428 256 94l136 334"/>
+      <path d="M184 310h144"/>
+    </g>
+    <path d="M256 350c8 29 22 43 51 51-29 8-43 22-51 51-8-29-22-43-51-51 29-8 43-22 51-51Z" fill="url(#star)"/>
   </g>
-  <path d="M256 350c8 29 22 43 51 51-29 8-43 22-51 51-8-29-22-43-51-51 29-8 43-22 51-51Z" fill="url(#star)"/>
   <rect x="7" y="7" width="498" height="498" fill="none" stroke="url(#rim)" stroke-width="12"/>
 </svg>

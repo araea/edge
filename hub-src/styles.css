@@ -121,10 +121,10 @@ svg { display: block; }
 }
 [data-theme="light"] .site-header { box-shadow: inset 0 1px 0 oklch(1 0 0 / .8), 0 1px 0 oklch(.2 .02 195 / .03); }
 .bar { display: flex; align-items: center; gap: 12px; height: 62px; }
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.brand-mark { width: 34px; height: 34px; border-radius: 10px; box-shadow: 0 0 0 1px oklch(1 0 0 / .16), 0 6px 18px oklch(.5 .18 270 / .3); }
-[data-theme="light"] .brand-mark { box-shadow: 0 0 0 1px oklch(.2 .02 195 / .14), 0 6px 16px oklch(.35 .14 270 / .22); }
-.brand b { font-size: 15.5px; font-weight: 700; letter-spacing: -.02em; }
+.brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.brand-mark { width: 28px; height: 28px; border-radius: 8px; box-shadow: 0 0 0 1px oklch(1 0 0 / .16), 0 4px 12px oklch(.5 .18 270 / .26); }
+[data-theme="light"] .brand-mark { box-shadow: 0 0 0 1px oklch(.2 .02 195 / .14), 0 4px 11px oklch(.35 .14 270 / .2); }
+.brand b { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
 .brand .slash { color: var(--subtle); font-weight: 400; }
 .brand small { font-size: 11.5px; color: var(--muted); letter-spacing: .02em; white-space: nowrap; }
 .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -443,8 +443,8 @@ body[data-holiday] .ny-burst { display: block; position: absolute; z-index: -1; 
   .wrap, main, footer { padding-inline: 12px; }
   .bar { gap: 8px; }
   .brand { gap: 8px; }
-  .brand-mark { width: 30px; height: 30px; border-radius: 9px; }
-  .brand b { font-size: 14.5px; }
+  .brand-mark { width: 26px; height: 26px; border-radius: 7px; }
+  .brand b { font-size: 14px; }
   .right { gap: 4px; }
   .live { padding: 0 9px 0 7px; font-size: 10px; height: 26px; }
   .ico { width: 36px; height: 36px; }
