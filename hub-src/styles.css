@@ -277,7 +277,8 @@ a.slink:hover { background: color-mix(in oklch, var(--accent) 6%, transparent); 
 .slat, .sup { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .slat b, .sup b { font: 600 11.5px/1 var(--mono); color: var(--ink); white-space: nowrap; }
 .slat b { min-width: 48px; }
-.slat[data-empty] b { color: var(--subtle); }
+.slat[data-empty] b { display: inline-flex; align-items: center; font-size: 0; color: var(--subtle); }
+.slat[data-empty] b::before { content: ""; width: 13px; height: 2px; border-radius: 99px; background: var(--subtle); }
 .spark { width: 46px; height: 15px; flex: none; stroke: var(--subtle); fill: none; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
 .spark[data-empty] { visibility: hidden; }
 .sup b { min-width: 44px; }
@@ -433,7 +434,7 @@ body[data-holiday] .ny-burst { display: block; position: absolute; z-index: -1; 
   .sunit { display: none; }
   .slat { grid-area: lat; }
   .slat b { width: 40px; min-width: 40px; }
-  .slat[data-empty] b { text-align: center; }
+  .slat[data-empty] b { justify-content: center; }
   .sup { grid-area: up; }
   .sact { grid-area: action; display: inline-flex; font-size: 10px; }
   .strip { width: 88px; }
