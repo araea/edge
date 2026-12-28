@@ -1,80 +1,60 @@
 # Araea Edge
 
-TLS edge and operations layer for a small personal cloud on one Aliyun ECS: a single owner for
-`/etc/caddy`, a static service hub, a 30-second health collector and daily consistent backups.
-The hub is static; the collector is a systemd timer. No extra daemon and no build step on the server.
+Static-first edge and operations layer for a single cloud server.
 
-![Araea Edge service hub — dark](docs/hub-dark.png)
+[Operations](docs/operations.md) · [Architecture](docs/architecture.md) · [Security](docs/security.md) · [Changelog](CHANGELOG.md)
 
-[Light theme](docs/hub-light.png) · [390 px mobile](docs/hub-mobile.png)
+<p align="center">
+  <img src="docs/hub-dark.png" alt="Araea Edge service hub in dark mode" width="920">
+</p>
+<p align="center">
+  <a href="docs/hub-light.png">Light theme</a> ·
+  <a href="docs/hub-mobile.png">Mobile layout</a>
+</p>
 
 ## What it does
 
-- **One owner for the edge.** This repository owns `/etc/caddy`. Apps restart their own unit;
-  adding a service is `edge add`. Route files are versioned and imported in lexical order.
-- **Browser token exchange.** `?k=` plants the `wmsk` cookie and redirects to a clean URL;
-  API clients get the cookie from a local response, so bootstrap works while the tunnel is down.
-  The token lives in `/etc/caddy/edge.env` (0600), never in the Caddyfile.
-- **Service hub at `/`.** Editorial instrument redesign on shadcn/ui v4 OKLCH tokens: live status,
-  latency sparkline, 24h availability, tunnel state, certificate expiry, host resources, theme
-  toggle and PWA in a compact 1160 px page. Public and secret-free.
-- **Health collector.** Probes every 30 seconds, keeps an hourly ring, restarts a unit after three
-  consecutive liveness failures, and distinguishes a stale data source from a dead process.
-- **Backups.** Daily at 03:40: a consistent SQLite copy via `backup()`, config, secrets, unit files
-  and edge state into a `tar.zst`, 30-day retention, with restore hints.
-- **Transport.** HTTP/3 with h2 fallback, zstd/gzip, journald access logs with the relay token
-  removed from every URI, and upstream keepalive below the apps' timeout.
-- **Two relay paths.** A public 8443 site for browsers and robots, and a loopback `9095` site for
-  server-local consumers so they do not hairpin through the public IP.
+- **Edge** — Caddy owns the public routes, TLS, HTTP/3, compression and security headers.
+- **Hub** — a static service dashboard at `/`, with live health, latency, availability, host resources and PWA support. It contains no secrets.
+- **Health** — 30-second probes, 24-hour history, stale-data detection and guarded service restarts.
+- **Relay** — public WMS access on `8443`, plus a loopback relay on `9095` for server-local clients.
+- **Backups** — consistent application and configuration archives with 30-day retention.
 
-```
-Internet
-  :443  ── Caddy ── /             → static hub
-                 ├─ /chx/*        → 127.0.0.1:8787
-                 └─ /yuantian/*   → 127.0.0.1:8788
-  :8443 ── Caddy ── wmsk / ?k=    → SSH tunnel (9090 primary, 9080 backup)
-                 └─ /out/*        → 127.0.0.1:9081
+```text
+:443    hub + application routes
+:8443   WMS relay
+:9095   local relay
 ```
 
 ## Install
 
-Server: Debian 13, Caddy 2.11+, `curl`, `openssl`, `zstd`, Python 3.11+, systemd. The uploader
-uses the SSH alias `bot`.
+Requires Debian 13, Caddy 2.11+, systemd and the SSH alias `bot`.
 
 ```sh
 sh deploy/update.sh bot HEAD
 ```
 
-The uploader archives only committed files, snapshots the current config, verifies the hub's CSP
-hash, manifest, icons, PNG signatures and route coverage, validates the staged Caddyfile, then
-installs and reloads. A failed check rolls Caddy back.
+The uploader validates the staged Caddy configuration and hub assets before installing. A failed
+check leaves the current release in place.
 
-## Commands
+## Daily commands
 
 ```sh
 edge add notes --port 8790 --display-name "Notes" --icon globe --unit notes.service
-edge add admin --port 8791 --path /admin/ --auth-user araea --display-name "管理台"
-edge list
-edge status            # one screen
-edge doctor            # validate + all service checks
-edge cert              # TLS / expiry / Alt-Svc / h3 listener
-edge backup            # create now; --list, --hint
+edge status
+edge doctor
+edge backup
 ```
 
-Defaults: priority 50, health path `/healthz`, `keepalive 55s`, upstream `Host: 127.0.0.1:<port>`.
-Add `--preserve-host` if the app needs the public Host header; `--no-health` probes the TCP port.
-Keep custom priorities below 90 — `99-default.caddy` is the final 404 handler.
+See [Operations](docs/operations.md) for route options, status checks, backups and troubleshooting.
 
-## Docs
+## More
 
-| Document | Contents |
-| --- | --- |
-| [Operations](docs/operations.md) | Install/update, add a service, status, backups, HTTP/3, troubleshooting |
-| [Architecture](docs/architecture.md) | Layout, runtime paths, routing, local relay, design notes |
-| [Hub](docs/hub.md) | Hub design, status schema, icons, PWA, caching |
-| [Hub redesign](docs/hub-redesign.md) | Design-system selection, visual alternatives and measured performance |
-| [Security](docs/security.md) | Security model, SSH, token rotation, logging |
-| [Changelog](CHANGELOG.md) | Version history |
+- [Hub](docs/hub.md) — dashboard behavior, status schema and PWA assets
+- [Hub redesign](docs/hub-redesign.md) — design decisions and measured performance
+- [Architecture](docs/architecture.md) — runtime paths and relay flow
+- [Security](docs/security.md) — Caddy, cookies, SSH and logging
+- [Changelog](CHANGELOG.md) — release history
 
 ## License
 
