@@ -15,8 +15,9 @@ The uploader:
 1. `git archive`s only committed files to `/opt/edge/releases/<sha>`.
 2. Backs up the current Caddyfile/routes/apps/drop-in to `/var/backups/edge/config-<stamp>`
    (the installer keeps the latest 12).
-3. Verifies the hub's inline-script CSP hash, manifest JSON, every icon file, PNG signatures and
-   the `@hub` path coverage, then validates the staged Caddyfile before touching production.
+3. Verifies the hub's inline-script CSP hash, manifest JSON, every icon file, PNG signatures,
+   relative icon URLs and the `@hub` path coverage, then validates the staged Caddyfile before
+   touching production.
 4. Installs the hub with content-hash query strings (CSS, JS, icons, manifest), the CLI, timers and
    Caddy drop-in; reloads Caddy.
 5. Checks `/`, the manifest, the two icon entry points, `/chx/`, `/yuantian/livez` and the 8443
@@ -119,7 +120,8 @@ edge logs -n 80
   `/var/www/hub/status.json`; the page flags a status file older than 90 s.
 - **Old icon on the phone**: the tab favicon should refresh on reload. For an installed app,
   Android may need a reinstall if the launcher kept the old WebAPK; iOS requires removing and
-  re-adding the Home Screen icon. Verify the served manifest contains the new content hash.
+  re-adding the Home Screen icon. Verify the served manifest contains the new content hash and
+  that its icon URLs resolve under the manifest directory.
 - **8443 returns 404**: expected without a token/cookie. Check `/status?k=$WMSLINK_TOKEN`; if that
   also 404s, verify `WMSLINK_TOKEN` in `/etc/caddy/edge.env` matches the URL and that
   yuantian/wmsout still use it.

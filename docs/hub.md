@@ -11,7 +11,7 @@ hairlines, tabular figures and 9–10 px mono micro labels. Readable sources liv
 serves plain static files. WCAG 2.2 AA contrast, focus, reflow and reduced-motion / transparency /
 contrast / forced-colors handling are built in.
 
-- **Monogram**: obsidian rounded tile, 1px inner hairline, white geometric A and an ice-blue signal node shared with CHX; regenerated favicon / Apple Touch / PWA 192/512 / maskable / monochrome / Safari mask icons.
+- **Monogram**: a petrol-to-obsidian signal tile with a mint geometric A and a single node. One 512 px SVG master is used for the header, browser favicon, Apple Touch icon and PWA derivatives. The maskable variant keeps the mark inside the adaptive-icon safe zone, while monochrome and Safari mask variants carry only the mark.
 - **Density without noise**: a compact title + 5/5 score hero, one five-cell statistics strip with
   hairline separators, a slim health ribbon, one table-like service list with a shared column header
   and three understated infrastructure panels. 1440×1000 shows the complete overview and service
@@ -89,8 +89,21 @@ The site is installable as a standalone PWA. The shell ships:
 - a 180 px opaque `apple-touch-icon`;
 - 192/512 `any` icons, 192/512 full-bleed `maskable` icons with a safe zone, and a 512 monochrome
   layer for Android 13 themed icons;
-- a Safari `mask-icon` and a manifest with `id`, scope, two shortcuts and
+- a Safari `mask-icon` and a manifest with relative `id`, `start_url`, scope, two shortcuts and
   `launch_handler: navigate-existing`.
+
+All icon masters live in `hub-src/` and `npm run icons` renders the checked-in PNG derivatives with
+`rsvg-convert` (ImageMagick `convert` is the fallback). The any and Apple Touch variants are
+opaque, so transparent corners cannot turn white during RGB conversion. The maskable mark is
+scaled to the 80% adaptive-icon safe zone. `npm run verify` checks the SVG/PNG set, manifest
+purposes and relative icon URLs before a release.
+
+The icon decision was replayed at 16, 32, 192 and 512 px, including an adaptive-mask preview.
+The previous white-and-blue mark had the strongest large-size silhouette but exposed white
+corners after RGB rasterization. A flat blue revision matched the page accent and lost separation
+from other Araea tools at tab size. The adopted petrol-to-mint mark kept a clear A and signal node
+at 16 px, retained contrast on dark launchers and gave the maskable safe-zone preview the most
+stable silhouette.
 
 The installer computes one hash over the icon set and one over the generated manifest, then injects
 them into `index.html` and the manifest. Old icon content can never be pinned to a new release.

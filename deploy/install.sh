@@ -35,6 +35,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 root = Path(sys.argv[1])
 hub = root / "hub"
@@ -80,10 +81,24 @@ if not hub_path:
 for name in ICONS:
     if f"/{name}" not in hub_path:
         raise SystemExit(f"hub: @hub path matcher is missing /{name}")
-for icon in manifest.get("icons", []):
-    path = str(icon.get("src", "")).split("?", 1)[0].lstrip("/")
-    if path not in ICONS:
+def managed_icon_path(value):
+    parsed = urlsplit(str(value))
+    if parsed.scheme or parsed.netloc or parsed.fragment:
+        raise SystemExit(f"hub: icon URL must be same-origin and relative: {value!r}")
+    path = parsed.path
+    if path.startswith("/"):
+        path = path[1:]
+    if path.startswith("./"):
+        path = path[2:]
+    if "/" in path or path not in ICONS:
         raise SystemExit(f"hub: manifest references an unmanaged icon {path!r}")
+    return path
+
+entries = list(manifest.get("icons", []))
+for shortcut in manifest.get("shortcuts", []):
+    entries.extend(shortcut.get("icons", []))
+for icon in entries:
+    managed_icon_path(icon.get("src", ""))
 if len(manifest.get("icons", [])) < 2:
     raise SystemExit("hub: manifest needs at least 192 and 512 icons")
 print("hub: CSP, manifest and content-hashed icon contract verified")

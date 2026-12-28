@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0 — 2026-12-28
+
+- 重构服务台品牌图标。以 512 视口的青绿色信号 A 为唯一母版，统一派生标签页 SVG/PNG、Apple Touch、PWA any、maskable、monochrome 与 Safari mask 图标，网页和已安装应用使用同一组带版本哈希的资产。
+- 修复旧 PNG 圆角透明角被 RGB 转换固化为白色的问题，any 与 Apple Touch 图标现在使用不透明品牌底色，maskable 图标按安全区缩放，Android 自适应遮罩不会裁掉标记。
+- manifest 的 `id`、`start_url`、`scope`、图标和快捷方式改用相对 URL，根路径部署与本地子目录预览解析一致。安装器现在会校验快捷方式图标、同源相对 URL 和受管资产集合。
+- 新增 `npm run icons` 与图标资产验证，`npm test` 会检查 SVG 母版、PNG 尺寸、manifest purpose 和构建产物同步。
+
 ## 2.1.0 — 2026-12-28
 
 - 重构服务台表面系统，采用 Material 3 Expressive 的动态层级与动效、Apple HIG 的信息优先级、Fluent 2 的自适应布局，以及 shadcn/ui 风格的语义 token。保留无框架静态架构，桌面、平板和 320px 手机布局统一收敛。
