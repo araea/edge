@@ -47,6 +47,9 @@ The service table collapses from six columns to four below 900 px and to a two-l
   and a display scale that stays legible from 320 px to 1440 px.
 - **Icons and data graphics are inline SVG** (sprite + geometry presentation attributes), so no
   inline `style` attributes are needed anywhere; charts are `aria-hidden` or labelled `role="img"`.
+  The refresh glyph is the official Lucide `rotate-cw` path (MIT) with its source comment kept in
+  the shell; rows without a latency probe keep an invisible sparkline slot so every column stays
+  aligned at all widths.
 
 ## Architecture — server-rendered single file
 

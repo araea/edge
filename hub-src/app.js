@@ -214,10 +214,10 @@
     const spark = $(".spark", row);
     if (spark) {
       if (s.spark) {
-        spark.hidden = false;
+        delete spark.dataset.empty;
         attr($("path", spark), "d", s.spark);
       } else {
-        spark.hidden = true;
+        spark.dataset.empty = "1";
         $("path", spark).removeAttribute("d");
       }
     }
