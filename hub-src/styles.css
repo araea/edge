@@ -178,9 +178,9 @@ h1 { margin: 12px 0 0; font-size: clamp(48px, 6.4vw, 74px); line-height: .94; fo
 .pulse .seg[data-tone="warning"] { stroke: var(--warn); }
 .pulse .seg[data-tone="danger"] { stroke: var(--bad); }
 .pulse .seg[data-tone="neutral"] { stroke: var(--line-strong); }
-.pulse .num { fill: var(--ink); font: 700 38px var(--sans); letter-spacing: -.05em; }
-.pulse .tot { fill: var(--subtle); font: 500 15px var(--sans); letter-spacing: 0; }
-.pulse .lbl { fill: var(--subtle); font: 600 8px var(--mono); letter-spacing: .14em; }
+.pulse .num { fill: var(--ink); font: 700 46px var(--sans); letter-spacing: -.05em; }
+.pulse .tot { fill: var(--subtle); font: 500 18px var(--sans); letter-spacing: 0; }
+.pulse .lbl { fill: var(--subtle); font: 600 11px var(--mono); letter-spacing: .1em; }
 .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0; border-top: 1px solid color-mix(in oklch, var(--ink) 34%, transparent); }
 .stat { padding: 15px 18px 14px; min-width: 0; border-left: 1px solid var(--line); }
 .stat:first-child { border-left: 0; padding-left: 2px; }
@@ -369,9 +369,10 @@ footer .sep { opacity: .5; }
   .live { height: 28px; padding: 0 10px 0 8px; }
   .hero { padding: 20px 18px 0; border-radius: 26px; margin-top: 2px; }
   .hero-top { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding-bottom: 16px; align-items: center; }
-  .pulse svg { width: 104px; height: 104px; }
-  .pulse .num { font-size: 32px; }
-  .pulse .lbl { font-size: 7px; letter-spacing: .08em; }
+  .pulse svg { width: 108px; height: 108px; }
+  .pulse .num { font-size: 50px; }
+  .pulse .tot { font-size: 20px; }
+  .pulse .lbl { font-size: 14px; letter-spacing: .06em; }
   h1 { font-size: 46px; margin-top: 9px; }
   .verdict-row { margin-top: 10px; gap: 6px 10px; }
   .verdict { font-size: 17px; }
@@ -418,10 +419,10 @@ footer .sep { opacity: .5; }
   .live { padding: 0 9px 0 7px; font-size: 10px; height: 26px; }
   .ico { width: 36px; height: 36px; }
   h1 { font-size: 40px; }
-  .pulse svg { width: 92px; height: 92px; }
-  .pulse .num { font-size: 28px; }
-  .pulse .tot { font-size: 11px; }
-  .pulse .lbl { font-size: 6.5px; letter-spacing: .03em; }
+  .pulse svg { width: 96px; height: 96px; }
+  .pulse .num { font-size: 52px; }
+  .pulse .tot { font-size: 21px; }
+  .pulse .lbl { font-size: 15px; letter-spacing: .04em; }
   .eb-host { display: none; }
   .spath { display: none; }
   .stats { margin-inline: -14px; }
