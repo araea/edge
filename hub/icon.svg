@@ -1,26 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" focusable="false">
   <defs>
-    <linearGradient id="tile" x1="38" y1="18" x2="474" y2="494" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#183331"/>
-      <stop offset=".52" stop-color="#0d1c1d"/>
-      <stop offset="1" stop-color="#070c0d"/>
+    <linearGradient id="tile" x1="36" y1="18" x2="476" y2="496" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#b6fff6"/>
+      <stop offset=".44" stop-color="#5eecd8"/>
+      <stop offset="1" stop-color="#12b39c"/>
     </linearGradient>
-    <radialGradient id="glow" cx="256" cy="238" r="214" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#2fe0c5" stop-opacity=".2"/>
-      <stop offset=".62" stop-color="#2fe0c5" stop-opacity=".055"/>
-      <stop offset="1" stop-color="#2fe0c5" stop-opacity="0"/>
+    <radialGradient id="sheen" cx="208" cy="136" r="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".5"/>
+      <stop offset=".58" stop-color="#ffffff" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="mark" x1="132" y1="408" x2="386" y2="100" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#39c4b0"/>
-      <stop offset=".52" stop-color="#8df4e3"/>
-      <stop offset="1" stop-color="#e2fffa"/>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".55"/>
+      <stop offset=".5" stop-color="#ffffff" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".28"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" fill="url(#tile)"/>
-  <circle cx="256" cy="246" r="206" fill="url(#glow)"/>
-  <g fill="none" stroke="url(#mark)" stroke-width="36" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M127 402 256 106l129 296"/>
-    <path d="M181 302h150"/>
+  <rect width="512" height="512" fill="url(#sheen)"/>
+  <g fill="none" stroke="#05201e" stroke-width="58" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M124 420 256 100l132 320"/>
+    <path d="M184 304h144"/>
   </g>
-  <circle cx="256" cy="404" r="20" fill="#eafffb"/>
+  <circle cx="256" cy="404" r="31" fill="#05201e"/>
+  <rect x="7" y="7" width="498" height="498" fill="none" stroke="url(#rim)" stroke-width="14"/>
 </svg>

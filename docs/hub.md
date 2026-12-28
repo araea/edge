@@ -1,114 +1,222 @@
 # Hub
 
-## Design
+## Design — v3 "Porcelain & Abyss"
 
-The hub is still an intentionally static shell: no framework, no web font, no extra process, and no
-runtime dependency. v2.1 extends the **shadcn/ui v4 token contract** (OKLCH semantic
-colours, `--radius` scale, `data-slot` / `data-state` conventions, paired light/dark tokens) in an
-adaptive signal-surface layout: warm paper light mode, obsidian dark mode, 1240 px measure, 1 px
-hairlines, tabular figures and 9–10 px mono micro labels. Readable sources live in `hub-src/`;
-`npm run build` minifies them into `hub/` with esbuild + html-minifier-terser. The server still
-serves plain static files. WCAG 2.2 AA contrast, focus, reflow and reduced-motion / transparency /
-contrast / forced-colors handling are built in.
+The service directory is a single static document produced by the collector itself; there is still
+no framework, no web font, no extra daemon and no runtime dependency. v3 merges the strongest parts
+of the 2026–2027 design systems that fit an operations console:
 
-- **Monogram**: a petrol-to-obsidian signal tile with a mint geometric A and a single node. One 512 px SVG master is used for the header, browser favicon, Apple Touch icon and PWA derivatives. The maskable variant keeps the mark inside the adaptive-icon safe zone, while monochrome and Safari mask variants carry only the mark.
-- **Density without noise**: a compact title + 5/5 score hero, one five-cell statistics strip with
-  hairline separators, a slim health ribbon, one table-like service list with a shared column header
-  and three understated infrastructure panels. 1440×1000 shows the complete overview and service
-  table, while the full page is about 1293 px. The health ribbon becomes success / warning / danger
-  in place, and its locate action
-  clears filters, focuses and scrolls to the first service needing attention. The 24h strip is a
-  24-slot timeline; the percentage is always text.
-- **Information that answers the next question**: the status column shows how long the current
-  state has lasted (`稳定 4 天`, `持续 13 分钟`), latency adds a restrained recent-probe sparkline,
-  and the overview notes name the worst / slowest service. Backup freshness, collector duration,
-  certificate issuer, swap and inode use are visible without a separate diagnostics page.
-- **Keyboard**: `/` and `Ctrl/⌘ K` focus search, `Alt+R` refreshes, `Esc` clears, Enter opens the only
-  remaining result. Filters are real toggle buttons with live counts; service rows are one link
-  each; private and API-only services are labelled rather than silently disabled. A clear button
-  appears in the search field while typing.
-- **Resilience**: the last successful `status.json` is cached in `localStorage` and painted before
-  the network returns; stale, failed and offline states are distinct. Skeleton rows reserve list
-  geometry. Unchanged ETag/304 responses only refresh the overview and timestamps, so a poll never
-  rebuilds rows under focus. A visible-page scheduler replaces the old repeating timer, and hidden
-  pages stop both the clock and network refresh. Network errors back off to 30 and 60 seconds, then
-  return to the normal 15-second cadence after recovery.
-- **First paint**: the saved theme is applied by a tiny inline script in `<head>` before CSS
-  (`script-src` hash verified by the installer); the deferred script touches each node only when a
-  value changes. No layout-shifting font or image is loaded. Theme toggle uses a circular View
-  Transition with graceful fallback.
-- **Caching**: `index.html` is revalidated, `styles.css` / `app.js` are immutable under a
-  content-hash `?v=`, icons / manifest are content-hashed at install, `status.json` is `no-cache`
-  with ETag revalidation. No webfont downloads; `code` / `pre` / numbers use tabular figures.
-- **Accessibility**: the visible column header is `aria-hidden` because each row carries a complete
-  `aria-label`; focus is visible on every control; reduced-motion, reduced-transparency,
-  increased-contrast, forced-colors and print styles are handled. Automated contrast audit passes
-  with zero failures in both themes.
-- **Measured** (local headless Chrome): compared with 2.0.1, the 2.1.0 shell reduced DCL from 115.6
-  to 88.1 ms, FCP from 372 to 356 ms and CLS from 0.00210 to 0.00059. The asset budget remains
-  below 18 KB HTML, 34 KB CSS and 32 KB JavaScript before transfer compression. Still served by
-  the same Caddy process and 30-second `edge-status.timer`; no daemon or server-side build step was
-  added.
+| Reference | What the hub takes from it |
+| --- | --- |
+| shadcn/ui v4 | OKLCH semantic token contract, radius scale, `data-tone` / `data-state` conventions, "own the source" |
+| Material 3 Expressive | Tonal hero surface, spring motion token (`linear()`), emphasized display type, pill segmented filter, state-coloured pulse ring |
+| Apple HIG / Liquid Glass | Clarity-first hierarchy, Liquid Glass confined to the functional sticky header (never the content layer), 44 px-friendly controls, Reduce Transparency / Motion / Contrast paths |
+| Carbon / Spectrum | Tabular figures, data-dense telemetry rail, 24-slot signal strip, sparkline, SVG ring dial, status never conveyed by colour alone |
+| GOV.UK / React Aria / Base UI | Plain-language verdict, visible focus, live-region announcements, real toggle buttons, keyboard shortcuts |
+| Vercel / Geist restraint | Quiet chrome, mono micro-labels, generous negative space |
 
-## Public data
+The page answers three questions top to bottom:
 
-`/` is public and contains no secrets: service names, paths, versions, latency, availability,
-aggregate host resources (no hostname or kernel build), certificate days and tunnel state. Set
-`EDGE_HOST_LABEL` if you want a different label in the JSON. Detailed relay diagnostics stay on
-8443 `/status?k=...`.
+1. **Is everything okay?** — a 74 px title, a coloured verdict line (`全部在线` / `N 项降级` /
+   `N 项离线`), and a five-arc SVG pulse ring showing one arc per service with `5/5` in the centre.
+2. **What does the telemetry say?** — a five-cell rail (24h availability, mean latency, primary
+   tunnel, certificate, latest backup) with tone-coloured values, followed by the update /
+   collect / sweep-duration / cadence micro row.
+3. **Where do I go and what is beneath it?** — the service table (icon tile, name + path chip +
+   description, status pill + stability note, latency + sparkline, 24h uptime + 24-slot strip,
+   version, entry action) and three instrument panels (system meters, link rows, certificate dial).
 
-## Status schema
+A warning ribbon appears **only** when there is a warning, with a locate action that clears filters
+and focuses the offending service; a healthy system does not spend a row saying "all good" twice.
+The service table collapses from six columns to four below 900 px and to a two-line card row below
+760 px; the smallest supported width is 320 px.
 
-Schema 4 is additive over schema 3:
+- **Themes**: daylight porcelain (cool mineral paper) and abyss (deep petrol ink) share one OKLCH
+  token set. The theme is applied by a 374-byte inline boot script before first paint; the toggle
+  uses a circular View Transition with a plain fallback.
+- **Motion**: transform-only entrance, live-dot ping, meter/dial transitions and spring panel
+  hover; everything collapses to instant under `prefers-reduced-motion`.
+- **Typography**: system font stack with CJK fallbacks, tabular numerals, monospace micro labels,
+  and a display scale that stays legible from 320 px to 1440 px.
+- **Icons and data graphics are inline SVG** (sprite + geometry presentation attributes), so no
+  inline `style` attributes are needed anywhere; charts are `aria-hidden` or labelled `role="img"`.
 
-- `collector.duration_ms` / `collector.probes` — how long the 30-second sweep actually took.
-- `services[].state_since` / `state_age_s` — when the current state began, seeded from systemd's
-  start time for unit-backed services.
-- `services[].latency_buckets` / `latency_24h_ms` — hourly latency history in the same ring as
-  availability (old two-field buckets are upgraded in place).
-- `services[].latency_recent` — the last 24 probes (about 12 minutes), used for the row sparkline.
-- `tunnel.primary_detail` / `backup_detail` — guard port, peer, last receive, not-sent bytes,
-  retransmit backoff and WAN counters.
-- `tunnel.traffic.primary.rx_bps` / `tx_bps` — rates from adjacent samples (a reconnect resets the
-  counters, so a reset becomes `null`, not a spike).
-- `services[].latency_p95_ms` — p95 of the recent probe strip.
-- `backup.last_result` / `last_exit` — last `edge-backup.service` result.
-- `backup.count` / `last_at` / `last_age_s` / `timer_active` — backup freshness without exposing
-  archive names.
-- `caddy.cert_issuer`, `system.swap_pct`, `system.disk_inode_pct` and `services[].unit_started_at`.
+## Architecture — server-rendered single file
 
-The previous fields (`summary.availability_24h`, `summary.avg_latency_ms`, `uptime_buckets`,
-`unit_active`, tunnel state) are unchanged. Stability and latency history live in `/var/lib/edge/`
-(0600) and are included in backups.
+v3 removes client-side rendering from the critical path entirely. The pieces:
+
+| File | Role |
+| --- | --- |
+| `hub-src/index.html` | Readable shell template with `{{path.to.value}}` tokens and `<!--@list-->` SSR markers |
+| `hub-src/styles.css` | Design-system tokens and layout (minified and inlined into the shell) |
+| `hub-src/app.js` | Tiny client runtime for incremental patching and interactions |
+| `hub-src/manifest.webmanifest` | Manifest template (`__ICON_HASH__` injected at build) |
+| `hub-src/*.svg` | Five icon masters (see below) |
+| `lib/edge/view.py` | Builds the schema-5 display view model from the collector document |
+| `lib/edge/render.py` | Fills the shell from a view model (`render_shell`, `write_page`, CLI `--demo` / `--vm`) |
+| `lib/edge/demo.py` | Deterministic demo snapshot used to render the checked-in `hub/index.html` |
+| `hub/shell.html` | Built single-file template (inline CSS + boot script + client runtime, hashed icons & manifest, SSR markers) — **not public** |
+| `hub/index.html` | Built demo page; on the server the collector atomically replaces it every 30 s |
+| `hub/status.json` | Schema-5 view model, atomically replaced every 30 s |
+
+Pipeline:
+
+1. `npm run icons` renders and validates the raster icon set from the SVG masters.
+2. `npm run build` minifies CSS and JS with esbuild, inlines them with a 374-byte theme boot script
+   into `hub/shell.html`, hashes the icon set, emits `hub/manifest.webmanifest`, computes the CSP
+   `sha256` hashes for the inline `<style>` and both `<script>` blocks and writes the CSP line in
+   `routes/10-hub.caddy` (generated, never hand-edited), then renders `hub/index.html` from the demo
+   snapshot so build output is deterministic and exercises every state.
+3. Every 30 s `edge check --write --restart` (systemd timer) collects raw status, calls
+   `view.build_view()` and writes `status.json`, then `render.write_page()` replaces
+   `/var/www/hub/index.html` atomically from `/var/www/hub/shell.html` and the same view model.
+   The first byte of the document already carries live status: **no client fetch, no hydration, no
+   skeleton, no layout shift**, and the page is fully readable with JavaScript disabled.
+4. `edge render` re-renders `index.html` from the stored view model; `deploy/install.sh` runs it
+   right after copying the hub so production never serves the demo snapshot beyond a few milliseconds.
+5. On the browser side the client runtime only patches fields from the *next* sweep (first poll
+   15 s after load, paused when hidden, 15/30/60 s back-off on failure, resumes by data age on
+   visibility). Unchanged text nodes are never written; a row-count or signature mismatch triggers
+   a full reload. A `304 Not Modified` only refreshes the update timestamp.
+
+Formatting, label text, tones, uptime-ring geometry and sparkline paths are computed once in
+Python (`view.py`) and shared by both renderers. The browser never formats numbers or builds SVG.
+
+### Client runtime
+
+`hub-src/app.js` (13.8 KB minified / 5.5 KB gzip, single inline block):
+
+- theme toggle + system-scheme following, View Transition reveal, cookie-free `localStorage` key;
+- search (`/`, `Ctrl/⌘ K`, `Esc` clear, `Enter` opens the only remaining link) driven by the
+  rendered DOM, so it works before any network round trip; filters are real `aria-pressed` toggle
+  buttons with live counts; the `aria-live` announcer reports changes;
+- refresh (`Alt+R` or button) and incremental patching, offline/error banners, stale-state detection
+  after 90 s without a new sweep, and cleanup of the legacy root Service Worker.
+
+### Caching and CSP
+
+| Resource | Policy |
+| --- | --- |
+| `/`, `/index.html` | `no-cache` + ETag revalidation; regenerated every 30 s |
+| `/status.json` | `no-cache` + ETag; polled with `?`-less conditional requests |
+| `/manifest.webmanifest?v=<hash>` | `max-age=86400`, hash changes with the icon set |
+| Icons (`?v=<icon_hash>`) | `public, max-age=31536000, immutable` |
+| `/shell.html` | not exposed by the `@hub` path matcher |
+
+The CSP is hash-pinned: `style-src 'self' 'sha256-…'`, `script-src 'self' 'sha256-…' 'sha256-…'`,
+`style-src-attr 'none'`, `script-src-attr 'none'`, plus the existing `default-src 'self'` baseline.
+`scripts/build-hub.mjs` writes the policy, `scripts/verify-hub-assets.mjs` and
+`deploy/install.sh` recompute every hash from `hub/shell.html` and refuse to ship drift.
+
+## Performance
+
+Budgets enforced by `npm run verify`: `shell.html` ≤ 54 KB, `index.html` ≤ 70 KB,
+gzip(`index.html`) ≤ 19.5 KB. Current build: shell 51.9 KB, index 66.2 KB, gzip 18.4 KB,
+zstd 17.5 KB.
+
+Lab medians (local headless Chromium, same synthetic status data; mobile = 390×844, CPU 4×,
+100 ms RTT, 2 Mbps):
+
+| Metric | 2.2.0 | 3.0.0 | Change |
+| --- | ---: | ---: | --- |
+| Critical requests before data is on screen | 4 (HTML, CSS, JS, status.json) | **1** (HTML) | −75% |
+| Critical transfer (zstd) | 24.4 KB | **17.5 KB** | −28% |
+| Page-data ready, desktop | 342 ms | **135 ms** | 2.5× faster |
+| Page-data ready, mobile slow | 613 ms | **208 ms** | 2.9× faster |
+| First Contentful Paint, desktop | 376 ms | **268 ms** | 1.4× faster |
+| First Contentful Paint, mobile slow | 632 ms | **536 ms** | 1.18× faster |
+| Cumulative Layout Shift | 0.000–0.050 | **0** | eliminated |
+| DOM nodes | 578 | **472** | −18% |
+| JS heap after load | 1193 KB | **932 KB** | −22% |
+| JavaScript (min / gzip) | 31.3 / 10.8 KB | **13.8 / 5.5 KB** | −56% / −49% |
+| CSS (min / gzip) | 33.5 / 7.4 KB | **27.0 / 6.6 KB** | −19% / −11% |
+| Icon set on disk | 203 KB | **108 KB** | −47% |
+| First paint without JavaScript | not possible | **complete live page** | — |
+
+What changed structurally: the client no longer fetches `status.json`, parses a raw schema and
+constructs ~120 DOM nodes on load — that work happens once per 30 s in Python (~1–2 ms) and the
+result is the HTML itself. All chart geometry and display strings are pre-computed; the remaining
+script only patches diffs.
+
+## Accessibility
+
+- **axe-core 4.10.2** (WCAG 2.0 / 2.1 / 2.2 A + AA): **0 violations** on the live page in dark,
+  light and 390 px mobile layouts, and on the warning/outage states. The decorative gradient
+  pseudo-layers appear as `incomplete` (axe cannot resolve translucent gradient backgrounds); a
+  flat-background replay that lets axe resolve every computed colour also reports 0 violations
+  (only the short `·` separators remain "too short to determine", which is expected).
+- Contrast: all text pairs use the OKLCH token scale and pass 4.5:1 (normal) / 3:1 (large); the
+  light success colour was darkened to `oklch(.465 .125 158)` so the header live chip passes.
+- Keyboard: `/` or `Ctrl/⌘ K` focuses search, `Alt+R` refreshes, `Esc` clears, `Enter` opens the
+  single remaining result; filter buttons expose `aria-pressed`; the locate action moves focus to
+  the offending row; a skip link precedes the header; every icon-only button has `aria-label` and
+  `title`.
+- Screen readers: status changes are announced via live regions; the pulse ring, strips, sparks and
+  meter tracks expose `aria-hidden` or `role="img"` with text labels; table rows carry a complete
+  `aria-label`; the health ribbon uses `role="status"`.
+- Preferences: `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast: more`,
+  `forced-colors`, and `print` are all handled.
+
+## Status schema 5
+
+`/status.json` is a display-ready view model (also consumed by `edge render` and the client patch):
+
+- `v` (5), `at` (epoch seconds), `sig` (service structure signature), `doc_title`, `clock`;
+- `edge { version, host }`;
+- `overall { state, label, tone, icon, up, total, meta, updated, generated, collector, tones[] }`;
+- `stats[5] { key, label, value, note, tone, title }` — `availability`, `latency`, `tunnel`, `cert`,
+  `backup`;
+- `counts { all, up, attention, down }`;
+- `warnings { tone, title, icon, items[], count, locate, locate_label }`;
+- `services[] { id, name, desc, path, url, status, status_text, tone, state_note, state_note_tone,
+  note_title, latency_text, latency_title, spark, uptime_text, uptime_title, buckets, version_text,
+  version_title, action, aria_label, icon, kind, is_static, current, detail }`;
+- `system { host, meters[3] { key, label, value, note, pct, tone, aria }, foot, foot_title }`;
+- `link { state, state_text, rows[6] { key, label, value, tone, title }, foot, foot_title }`;
+- `security { state, state_text, cert { value, note, pct, tone, aria }, rows[4], foot, foot_title }`.
+
+Collector history stays private in `/var/lib/edge/` (uptime rings, stability, restart, tunnel-rate,
+Caddy version cache). `edge check --json` / `edge status --json` still print the raw collector
+document; `edge list` reads the stored view model and falls back to a live sweep.
 
 ## Icons and PWA
 
-The site is installable as a standalone PWA. The shell ships:
+The site is installable as a standalone PWA. All masters live in `hub-src/`:
 
-- a 32 px PNG favicon plus an SVG favicon;
-- a 180 px opaque `apple-touch-icon`;
-- 192/512 `any` icons, 192/512 full-bleed `maskable` icons with a safe zone, and a 512 monochrome
-  layer for Android 13 themed icons;
-- a Safari `mask-icon` and a manifest with relative `id`, `start_url`, scope, two shortcuts and
-  `launch_handler: navigate-existing`.
+| Master | Purpose |
+| --- | --- |
+| `icon.svg` | 512 px square: luminous mint tile (`#b6fff6 → #5eecd8 → #12b39c`) with a deep ink (`#05201e`) geometric A and a single signal node. Full-bleed opaque. |
+| `favicon.svg` | 32-unit grid re-draw with slightly bolder strokes for 16 px browser tabs; same palette, no hairline/rim. |
+| `icon-maskable.svg` | Full-bleed tile with the mark scaled 0.82 so every ink pixel sits inside the 40 % safe-zone circle (verified pixel-wise, max radius 38.3 %). |
+| `icon-monochrome.svg` | White A + node on transparency (same 0.82 safe scaling) for Android 13+ themed icons. |
+| `mask-icon.svg` | Safari pinned-tab silhouette. |
 
-All icon masters live in `hub-src/` and `npm run icons` renders the checked-in PNG derivatives with
-`rsvg-convert` (ImageMagick `convert` is the fallback). The any and Apple Touch variants are
-opaque, so transparent corners cannot turn white during RGB conversion. The maskable mark is
-scaled to the 80% adaptive-icon safe zone. `npm run verify` checks the SVG/PNG set, manifest
-purposes and relative icon URLs before a release.
+`npm run icons` renders and validates the derivatives in `hub/`:
 
-The icon decision was replayed at 16, 32, 192 and 512 px, including an adaptive-mask preview.
-The previous white-and-blue mark had the strongest large-size silhouette but exposed white
-corners after RGB rasterization. A flat blue revision matched the page accent and lost separation
-from other Araea tools at tab size. The adopted petrol-to-mint mark kept a clear A and signal node
-at 16 px, retained contrast on dark launchers and gave the maskable safe-zone preview the most
-stable silhouette.
+- `favicon-32.png` (RGB), `favicon.ico` (16 + 32 + 48 frames), `apple-touch-icon.png` 180 (opaque),
+  `icon-192.png` / `icon-512.png` (full-bleed, opaque RGB palette PNG), `icon-192-maskable.png` /
+  `icon-512-maskable.png` (opaque, safe-zone asserted), `icon-monochrome.png` 512 (RGBA silhouette).
+  Opaque icons are flattened to RGB and quantized to a 256-colour palette (half the bytes, no alpha
+  channel, so launchers can never show white corners or transparency artifacts).
+- The shell links `favicon.ico` (`sizes=any`), `favicon.svg`, `favicon-32.png`,
+  `apple-touch-icon.png`, `mask-icon.svg` (`color="#12b39c"`) and the manifest, all with `?v=<hash>`.
+- `manifest.webmanifest`: relative `id` / `start_url` / `scope` (`./`), `display: standalone` with
+  `minimal-ui` / `browser` fallback, `background_color` and `theme_color` `#05201e` (the icon ink,
+  so splash and task switcher match the mark), separate `any` (192/512), `maskable` (192/512) and
+  `monochrome` (512) icons, shortcuts to CHX and 远天, `launch_handler: navigate-existing`.
+- Hash chain: icons → `icon_hash` → manifest URLs and shell links → `manifest_hash` → shell; the
+  installer and `npm run verify` recompute both hashes and reject stale or partial sets.
 
-The installer computes one hash over the icon set and one over the generated manifest, then injects
-them into `index.html` and the manifest. Old icon content can never be pinned to a new release.
+**After an icon change:** the manifest and icon URLs carry fresh content hashes, so browser caches
+and the WebAPK refresh on the next launch. Android may update a Home Screen WebAPK in the
+background — if the launcher keeps the old icon, remove and reinstall the app. iOS keeps an existing
+Home Screen icon until it is removed and re-added. A browser tab favicon refreshes on the next page
+load. The `icon-180.png` duplicate from ≤2.2.0 is gone; `apple-touch-icon.png` is the single 180 px
+asset.
 
-**After an icon change:** Android/Chrome usually updates the WebAPK in the background on a later
-launch. If it does not, uninstall and reinstall the app from the browser menu. iOS keeps an existing
-Home Screen icon indefinitely; remove the icon and add the page again to pick up the new
-`apple-touch-icon`. A browser tab favicon refreshes on the next page load.
+## Public data
+
+`/` and `/status.json` are public and contain no secrets: service names, paths, versions, latency,
+availability, aggregate host resources (no hostname or kernel build), certificate days and tunnel
+state/throughput. Detailed relay diagnostics stay on 8443 `/status?k=...`. Set `EDGE_HOST_LABEL` to
+change the public host label.

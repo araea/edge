@@ -946,6 +946,16 @@ def collect(*, write: bool = False, restart: bool = False) -> dict[str, Any]:
         "warnings": warnings,
     }
     if write:
+        from . import render, view
+
         HUB_DIR.mkdir(parents=True, exist_ok=True)
-        atomic_write(HUB_DIR / "status.json", json.dumps(status, ensure_ascii=False, separators=(",", ":")) + "\n", mode=0o644)
+        public = view.build_view(status)
+        atomic_write(HUB_DIR / "status.json", json.dumps(public, ensure_ascii=False, separators=(",", ":")) + "\n", mode=0o644)
+        # Render the single-file page from the same document so first paint
+        # already carries live data. A missing shell (unit tests, dev trees)
+        # must never break status collection.
+        try:
+            render.write_page(HUB_DIR, public)
+        except Exception as exc:  # noqa: BLE001 - keep the collector resilient
+            log(f"hub render skipped: {type(exc).__name__}: {exc}")
     return status

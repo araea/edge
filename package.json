@@ -1,14 +1,14 @@
 {
   "name": "araea-edge",
   "private": true,
-  "version": "2.2.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "icons": "python3 scripts/generate-icons.py",
     "prebuild": "npm run icons",
     "build": "node scripts/build-hub.mjs",
     "verify": "node scripts/verify-hub-assets.mjs",
-    "test": "node --check hub-src/app.js && npm run verify && npm run build && npm run verify"
+    "test": "node --check hub-src/app.js && python3 -m py_compile lib/edge/*.py scripts/generate-icons.py && npm run build && npm run verify"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

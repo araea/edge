@@ -6,8 +6,9 @@
 Caddyfile                 global options + main vhost + imports
 routes/                   public path routes, imported in lexical order
 apps/                     extra site blocks: 8443 relay, local 9095 relay, update mirror
-hub/                      static service directory, icons + manifest (no app process)
-lib/edge/                 stdlib-only status/backup/CLI code
+hub/                      single-file SSR service directory, private shell template, view model,
+                          icons + manifest (no app process)
+lib/edge/                 stdlib-only collector, view model (view.py), renderer (render.py), backup, CLI
 services/builtin.json     built-in service registry
 systemd/                  edge-status + edge-backup timers
 deploy/install.sh         server-side installer (root)
@@ -25,15 +26,37 @@ Runtime paths:
 | `/etc/caddy/edge.env` | `CHX_PUBLIC_IP`, `WMSLINK_TOKEN` (0600) |
 | `/etc/edge/services.json` | built-in service registry |
 | `/etc/edge/services.d/*.json` | `edge add` registry entries |
-| `/var/www/hub/` | static hub + `status.json` |
+| `/var/www/hub/` | rendered `index.html`, private `shell.html` template, schema-5 `status.json`, manifest + icons |
 | `/var/lib/edge/` | uptime, stability, restart and tunnel-rate state (0700) |
 | `/var/backups/edge/` | config snapshots and daily archives (0700) |
+
+## Hub rendering
+
+The hub is a single self-contained HTML document; no client framework and no second process.
+
+- `hub-src/index.html` is a readable shell with `{{token}}` placeholders and `<!--@list-->` markers.
+- `npm run build` minifies `styles.css` + `app.js` with esbuild, inlines both into `hub/shell.html`,
+  hashes the icon set, writes `hub/manifest.webmanifest`, generates the CSP hash line in
+  `routes/10-hub.caddy`, and renders the deterministic demo `hub/index.html`.
+- `lib/edge/view.py` converts the raw collector document into the schema-5 display view model;
+  formatting, tones, SVG ring/bars/spark geometry all happen there.
+- Every timer tick, `edge check --write` writes `/var/www/hub/status.json` and then
+  `render.write_page()` atomically replaces `/var/www/hub/index.html` from `shell.html` and the
+  same view model. First paint therefore carries live data; the browser never fetches or renders
+  status on load and the page works with JavaScript disabled.
+- `edge render` re-renders `index.html` from the stored view model (used by the installer right
+  after copying the hub); `edge list` reads the stored view model.
+- The client runtime only patches changed fields from the next `status.json` sweep (15 s cadence,
+  paused while hidden, exponential back-off on failure) and wires theme, search, filters, keyboard
+  shortcuts and announcements.
 
 ## Routing
 
 `routes/` is imported in lexical order; a new service sorts before the final 404 handler and wins.
 The public edge blocks `/healthz`, `/api/health`, `/api/access`, `/api/refresh` and
-`/api/version` with 404. Apps keep those endpoints on loopback for their own operations.
+`/api/version` with 404. Apps keep those endpoints on loopback for their own operations. The hub
+path matcher allow-lists `/`, `index.html`, `manifest.webmanifest`, `status.json` and the icon
+set only; `shell.html` is never public.
 
 `edge add` checks the name, path and port against reserved prefixes, writes
 `routes/<priority>-<name>.caddy` and `services.d/<priority>-<name>.json`, validates and reloads

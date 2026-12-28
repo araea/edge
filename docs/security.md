@@ -15,6 +15,12 @@
   `SESSION-GLES` survives.
 - Baseline HSTS, nosniff, frame-deny, referrer, Permissions-Policy and COOP are defaulted with `?`,
   so app-specific stricter values win.
+- The hub CSP hash-pins the one inline `<style>` and both inline `<script>` blocks
+  (`style-src 'self' 'sha256-…'`, `script-src 'self' 'sha256-…' 'sha256-…'`) and sets both
+  `style-src-attr 'none'` and `script-src-attr 'none'` — the page uses no inline style attributes.
+  `scripts/build-hub.mjs` generates the policy in `routes/10-hub.caddy`; `npm run verify` and
+  `deploy/install.sh` recompute every hash from `hub/shell.html` and refuse drift. `/shell.html` is
+  excluded from the public path matcher.
 
 ## SSH
 

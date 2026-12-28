@@ -15,13 +15,16 @@ The uploader:
 1. `git archive`s only committed files to `/opt/edge/releases/<sha>`.
 2. Backs up the current Caddyfile/routes/apps/drop-in to `/var/backups/edge/config-<stamp>`
    (the installer keeps the latest 12).
-3. Verifies the hub's inline-script CSP hash, manifest JSON, every icon file, PNG signatures,
-   relative icon URLs and the `@hub` path coverage, then validates the staged Caddyfile before
-   touching production.
-4. Installs the hub with content-hash query strings (CSS, JS, icons, manifest), the CLI, timers and
-   Caddy drop-in; reloads Caddy.
-5. Checks `/`, the manifest, the two icon entry points, `/chx/`, `/yuantian/livez` and the 8443
-   site; rolls Caddy back on failure.
+3. Verifies the single-file hub contract: inline `<style>` and `<script>` CSP hashes against
+   `routes/10-hub.caddy`, SSR markers/tokens, icon hash chain (SVG masters → opaque PNG/ICO →
+   manifest → shell), relative manifest URLs and purposes, and the `@hub` allow-list (which must
+   not expose `shell.html`); then validates the staged Caddyfile before touching production.
+4. Installs the hub (`shell.html`, rendered `index.html`, hashed icons, manifest; `status.json`
+   survives), immediately re-renders `index.html` from the stored view model via `edge render`,
+   installs the CLI, timers and drop-in, and reloads Caddy.
+5. Checks `/`, the manifest, the icon entry points (`apple-touch-icon.png`, `favicon-32.png`,
+   `favicon.svg`, `favicon.ico`, `icon.svg`), `/chx/`, `/yuantian/livez` and the 8443 site; rolls
+   Caddy back on failure.
 
 ## First install and the relay token
 
@@ -62,17 +65,21 @@ Host header, and `--no-health` to probe the TCP port instead. Keep priorities be
 ```sh
 edge status          # one screen
 edge status --json   # raw collector output
+edge list            # services from the stored view model
+edge render          # re-render /var/www/hub/index.html from the stored view model
 edge doctor          # validate + all service checks
 edge cert            # TLS / cert expiry / Alt-Svc / h3 listener
 edge check --write --strict   # systemd-style exit code (0 only when healthy)
 ```
 
-The timer writes `/var/www/hub/status.json` every 30 s. It probes services in parallel, keeps a
+The timer runs `edge check --write --restart` every 30 s. It probes services in parallel, keeps a
 24-hour hourly availability ring, and restarts a unit after 3 consecutive liveness failures
 (5-minute cooldown). Health endpoints are used for display; liveness endpoints are used for restart
-decisions, so a stale data source does not restart a healthy process. `edge check --write` returns 0
-when the status file was written, even if a service is down: an outage is data, not a collector
-failure. Use `--strict` when a script needs the old health exit code.
+decisions, so a stale data source does not restart a healthy process. `edge check --write` writes
+`/var/www/hub/status.json` (schema-5 display view model) and then atomically re-renders
+`/var/www/hub/index.html` from `/var/www/hub/shell.html`, so the page arrives with live data and no
+client fetch. It returns 0 when the status file was written, even if a service is down: an outage
+is data, not a collector failure. Use `--strict` when a script needs the old health exit code.
 
 ## Backups
 
@@ -116,8 +123,12 @@ edge logs -n 80
 - **Caddy won't reload**: run `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`
   with `/etc/caddy/edge.env` sourced. The installer already does this and restores the previous
   config on failure.
-- **Hub shows stale**: check `systemctl status edge-status.timer` and
-  `/var/www/hub/status.json`; the page flags a status file older than 90 s.
+- **Hub shows stale**: check `systemctl status edge-status.timer`,
+  `/var/www/hub/status.json` and the timestamp of `/var/www/hub/index.html`. The page flags a data
+  set older than 90 s. `edge render` re-renders from the stored view model without probing;
+  `edge check --write` collects fresh data and re-renders.
+- **Hub page shows the demo snapshot**: `/var/www/hub/index.html` was not re-rendered after an
+  install (service always reads `3.0.0` and time `22:00:02`). Run `edge render`.
 - **Old icon on the phone**: the tab favicon should refresh on reload. For an installed app,
   Android may need a reinstall if the launcher kept the old WebAPK; iOS requires removing and
   re-adding the Home Screen icon. Verify the served manifest contains the new content hash and

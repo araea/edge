@@ -14,7 +14,9 @@ from pathlib import Path
 from typing import Any
 
 from . import backup as backup_mod
+from . import render as render_mod
 from . import status as status_mod
+from . import view as view_mod
 from .common import (
     CADDY_BIN,
     CADDYFILE,
@@ -343,17 +345,28 @@ def cmd_remove(args: argparse.Namespace) -> int:
 
 def cmd_list(args: argparse.Namespace) -> int:
     stored = load_json(HUB_DIR / "status.json", None)
-    if stored is None:
-        stored = status_mod.collect(write=False)
+    if not isinstance(stored, dict) or stored.get("v") != view_mod.VIEW_SCHEMA:
+        stored = view_mod.build_view(status_mod.collect(write=False))
     for service in stored.get("services", []):
-        ms = service.get("latency_ms")
-        uptime = service.get("uptime_24h")
         print(
             f"{service.get('status', '?'):8} {service.get('id', ''):12} "
             f"{service.get('name', ''):24} {service.get('path') or '—':20} "
-            f"{f'{ms:.1f}ms' if isinstance(ms, (int, float)) else '—':>8} "
-            f"{f'{uptime:.1f}%' if isinstance(uptime, (int, float)) else '—':>7}"
+            f"{service.get('latency_text') or '—':>8} {service.get('uptime_text') or '—':>7}"
         )
+    return 0
+
+
+def cmd_render(args: argparse.Namespace) -> int:
+    """Re-render /var/www/hub/index.html from the stored status view model."""
+    stored = load_json(HUB_DIR / "status.json", None)
+    if isinstance(stored, dict) and stored.get("v") == view_mod.VIEW_SCHEMA and "overall" in stored:
+        public = stored
+    else:
+        public = view_mod.build_view(status_mod.collect(write=False))
+        atomic_write(HUB_DIR / "status.json", json.dumps(public, ensure_ascii=False, separators=(",", ":")) + "\n", mode=0o644)
+    if not render_mod.write_page(HUB_DIR, public):
+        raise EdgeError(f"找不到 {HUB_DIR / 'shell.html'}，无法渲染服务台")
+    print(f"已渲染 {HUB_DIR / 'index.html'}")
     return 0
 
 
@@ -430,6 +443,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("list", help="列出服务")
     p.set_defaults(func=cmd_list)
+
+    p = sub.add_parser("render", help="用已存状态重新渲染服务台页面")
+    p.set_defaults(func=cmd_render)
 
     p = sub.add_parser("add", help="添加一个路径前缀服务")
     p.add_argument("name")

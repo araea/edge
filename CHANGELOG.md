@@ -1,5 +1,46 @@
 # Changelog
 
+## 3.0.0 — 2026-12-28
+
+- **设计系统重构「Porcelain & Abyss」**：以 shadcn/ui v4 的 OKLCH 语义 token 为底，融合
+  Material 3 Expressive 的色调化主面板与 spring 动效、Apple HIG 的层级原则（Liquid Glass
+  仅用于吸顶功能栏）、Carbon / Spectrum 的数据密度与 GOV.UK / React Aria 的可访问性。
+  首屏由 74px 标题、带状态色的结论行、五段 SVG 脉冲环与五格遥测轨组成；健康时不再重复渲染
+  "运行正常"横幅，告警时才出现带定位按钮的警示条；服务表列结构保留并重绘，运行底座改为
+  三张仪器面板（SVG 计量条、链路明细、SVG 证书环）。桌面 / 平板 / 320px 手机、明暗双主题
+  统一收敛，320–1440px 无横向溢出。
+- **页面架构改为服务端渲染单文件**：采集器每 30 秒由 `lib/edge/view.py` 生成 schema-5 视图
+  模型（所有文案、色调、SVG 环/条/曲线几何在 Python 侧计算一次），`lib/edge/render.py` 以
+  `hub/shell.html` 渲染并原子替换 `/var/www/hub/index.html`。首屏 HTML 即含实时数据：
+  0 次客户端拉取、0 水合、禁用 JavaScript 仍完整可读。客户端脚本只做字段级增量补丁、主题、
+  搜索/筛选、快捷键与离线/过期状态，首屏不再请求 `status.json`。
+- **构建与 CSP 契约自动化**：`npm run build` 将 CSS/JS 压缩后与 374 字节主题引导脚本一起
+  内联为单文件 shell，生成图标/ manifest 内容哈希，并把内联 `<style>` 与两段 `<script>`
+  的 CSP `sha256` 自动写入 `routes/10-hub.caddy`（含 `style-src-attr 'none'`、
+  `script-src-attr 'none'`）；`npm run verify` 与 `deploy/install.sh` 重新计算并校验全部哈希、
+  SSR 标记、manifest 相对 URL / purpose、`@hub` 白名单（不暴露 `shell.html`）与体积预算；
+  `deploy/update.sh` 同时检查 `hub/` 与 CSP 路由。新增 `edge render` 命令，安装后立即用已存
+  视图模型渲染线上页面，`edge list` 读取视图模型并兼容回退实时采集。
+- **图标重绘与 PWA 准确性**：以"薄荷渐变方牌 + 深墨几何 A + 信号点"为唯一母版，重新派生
+  32 网格专用 `favicon.svg`、多帧 `favicon.ico`（16/32/48）、180px `apple-touch-icon`、
+  192/512 `any`、192/512 `maskable`（标记缩放 0.82，逐像素断言全部墨色像素位于 40% 安全圆
+  内，实测最大半径 38.3%）、512 `monochrome` 与 Safari `mask-icon`。不透明图标一律落为无
+  alpha 的 256 色调色板 PNG（体积减半且启动器不会出现白角），移除冗余的 `icon-180.png`。
+  manifest 统一相对 `id`/`start_url`/`scope`、`background_color`/`theme_color` 取图标墨色
+  `#05201e`、`any`/`maskable`/`monochrome` 分开声明、快捷方式图标同哈希。图标集总量
+  203 KB → 108 KB。
+- **性能**（本地 headless Chromium 三次中位数，手机档 390×844 / CPU 4× / 100 ms RTT / 2 Mbps）：
+  首屏关键请求 4 → 1；关键传输 zstd 24.4 KB → 17.5 KB；页面数据就绪 桌面 342 → 135 ms、
+  手机慢网 613 → 208 ms；FCP 桌面 376 → 268 ms、手机慢网 632 → 536 ms；CLS 归零；
+  DOM 节点 578 → 472；JS 堆 1193 → 932 KB；客户端 JS 31.3 → 13.8 KB（gzip 10.8 → 5.5 KB）；
+  CSS 33.5 → 27.0 KB（gzip 7.4 → 6.6 KB）。`npm run verify` 强制 shell ≤ 54 KB、
+  index ≤ 70 KB、gzip(index) ≤ 19.5 KB。
+- **可访问性与验证**：axe-core 4.10.2 WCAG 2.0/2.1/2.2 AA 在真实页面明暗主题与 390px 移动端
+  均 0 violations（装饰性渐变背景为 incomplete，平底回放复核同样 0 violations）；浅色成功色
+  加深至 `oklch(.465 .125 158)` 修正头部状态胶囊对比度；端到端 32 项交互（筛选、搜索、
+  `/`、明暗切换、告警增量补丁、恢复、断网失败与恢复）全部通过；SSR 边界状态矩阵
+  （空服务、全未知、长文本、无证书/备份）渲染通过。`docs/` 截图与文档同步更新。
+
 ## 2.2.0 — 2026-12-28
 
 - 重构服务台品牌图标。以 512 视口的青绿色信号 A 为唯一母版，统一派生标签页 SVG/PNG、Apple Touch、PWA any、maskable、monochrome 与 Safari mask 图标，网页和已安装应用使用同一组带版本哈希的资产。

@@ -26,8 +26,9 @@ die() { echo "edge install: $*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "需要 root"
 
-# The hub boot script is inline in <head>. Its CSP hash and the asset
-# placeholders are part of the release contract; catch drift before staging.
+# CSS, the boot snippet and the client runtime are inline in the single-file
+# shell; the rendered page carries SSR data. Verify the CSP hashes, SSR
+# markers, icon hashes and manifest contract before staging anything.
 python3 - "$self" <<'PY'
 import base64
 import hashlib
@@ -39,48 +40,72 @@ from urllib.parse import urlsplit
 
 root = Path(sys.argv[1])
 hub = root / "hub"
-html = (hub / "index.html").read_text(encoding="utf-8")
-route = (root / "routes/10-hub.caddy").read_text(encoding="utf-8")
-manifest_text = (hub / "manifest.webmanifest").read_text(encoding="utf-8")
-
 ICONS = [
-    "icon.svg", "favicon-32.png", "apple-touch-icon.png", "mask-icon.svg",
-    "icon-180.png", "icon-192.png", "icon-512.png",
+    "icon.svg", "favicon.svg", "favicon-32.png", "favicon.ico",
+    "apple-touch-icon.png", "mask-icon.svg", "icon-192.png", "icon-512.png",
     "icon-192-maskable.png", "icon-512-maskable.png", "icon-monochrome.png",
 ]
+PNG_ICONS = {
+    "favicon-32.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png",
+    "icon-192-maskable.png", "icon-512-maskable.png", "icon-monochrome.png",
+}
 
-scripts = [body for body in re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", html, re.S) if body.strip()]
-if not scripts:
-    raise SystemExit("hub: index.html has no inline boot script")
+shell = (hub / "shell.html").read_text(encoding="utf-8")
+index = (hub / "index.html").read_text(encoding="utf-8")
+manifest_text = (hub / "manifest.webmanifest").read_text(encoding="utf-8")
+route = (root / "routes/10-hub.caddy").read_text(encoding="utf-8")
+
+for placeholder in ("__ICON_HASH__", "__MANIFEST_HASH__", "/*__CSS__*/", "/*__APP__*/"):
+    if placeholder in shell or placeholder in index or placeholder in manifest_text:
+        raise SystemExit(f"hub: unresolved placeholder {placeholder}")
+
+scripts = [body for body in re.findall(r"<script>([\s\S]*?)</script>", shell) if body.strip()]
+styles = [body for body in re.findall(r"<style>([\s\S]*?)</style>", shell) if body.strip()]
+if len(scripts) != 2 or len(styles) != 1:
+    raise SystemExit("hub: shell.html must inline one style block and two scripts")
+match = re.search(r'^\s*\?Content-Security-Policy "([^"]*)"\s*$', route, re.M)
+if not match:
+    raise SystemExit("hub: routes/10-hub.caddy has no CSP line")
+csp = match.group(1)
+if "style-src-attr 'none'" not in csp or "script-src-attr 'none'" not in csp:
+    raise SystemExit("hub: CSP must forbid inline style/script attributes")
+for body in styles:
+    digest = base64.b64encode(hashlib.sha256(body.encode("utf-8")).digest()).decode("ascii")
+    if f"'sha256-{digest}'" not in csp:
+        raise SystemExit(f"hub: CSP style hash drift; run npm run build (sha256-{digest})")
 for body in scripts:
     digest = base64.b64encode(hashlib.sha256(body.encode("utf-8")).digest()).decode("ascii")
-    if f"sha256-{digest}" not in route:
-        raise SystemExit(f"hub: CSP hash drift; add sha256-{digest} to routes/10-hub.caddy")
+    if f"'sha256-{digest}'" not in csp:
+        raise SystemExit(f"hub: CSP script hash drift; run npm run build (sha256-{digest})")
 
-for placeholder in ("__CSS_HASH__", "__JS_HASH__", "__ICON_HASH__", "__MANIFEST_HASH__"):
-    if placeholder not in html:
-        raise SystemExit(f"hub: missing {placeholder} placeholder")
-if "__ICON_HASH__" not in manifest_text:
-    raise SystemExit("hub: manifest is missing the __ICON_HASH__ placeholder")
+for marker in ("segments", "stats", "warnings", "services", "meters", "link-rows", "sec-rows"):
+    if f"<!--@{marker}-->" not in shell:
+        raise SystemExit(f"hub: shell.html is missing SSR marker <!--@{marker}-->")
+for token in ("{{doc_title}}", "{{overall.label}}", "{{security.cert.dash}}", "{{sig}}"):
+    if token not in shell:
+        raise SystemExit(f"hub: shell.html is missing template token {token}")
+if "{{" in index or "<!--@" in index:
+    raise SystemExit("hub: hub/index.html still has unresolved placeholders")
 
 for name in ICONS:
     path = hub / name
     if not path.is_file() or path.stat().st_size == 0:
         raise SystemExit(f"hub: missing icon asset {name}")
-    if name.endswith(".png") and path.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+    data = path.read_bytes()
+    if name.endswith(".png") and data[:8] != b"\x89PNG\r\n\x1a\n":
         raise SystemExit(f"hub: {name} is not a PNG")
+    if name.endswith(".ico") and (data[:4] != b"\x00\x00\x01\x00" or len(data) < 6 or data[4] + 256 * data[5] < 3):
+        raise SystemExit(f"hub: {name} is not a multi-frame ICO")
+icon_hash = hashlib.sha256(b"".join((hub / name).read_bytes() for name in ICONS)).hexdigest()[:12]
+if f"?v={icon_hash}" not in shell or f"?v={icon_hash}" not in manifest_text:
+    raise SystemExit(f"hub: icon hash drift ({icon_hash}); run npm run build")
 
-try:
-    manifest = json.loads(manifest_text)
-except ValueError as exc:
-    raise SystemExit(f"hub: manifest is not valid JSON: {exc}")
+manifest = json.loads(manifest_text)
+if manifest.get("id") != "./" or manifest.get("start_url") != "./" or manifest.get("scope") != "./":
+    raise SystemExit("hub: manifest id, start_url and scope must stay relative")
+if manifest.get("background_color") != "#05201e" or manifest.get("theme_color") != "#05201e":
+    raise SystemExit("hub: manifest splash/theme colors drifted from the icon ink")
 
-hub_path = next((line for line in route.splitlines() if line.strip().startswith("@hub path")), "")
-if not hub_path:
-    raise SystemExit("hub: routes/10-hub.caddy has no @hub path matcher")
-for name in ICONS:
-    if f"/{name}" not in hub_path:
-        raise SystemExit(f"hub: @hub path matcher is missing /{name}")
 def managed_icon_path(value):
     parsed = urlsplit(str(value))
     if parsed.scheme or parsed.netloc or parsed.fragment:
@@ -90,18 +115,37 @@ def managed_icon_path(value):
         path = path[1:]
     if path.startswith("./"):
         path = path[2:]
-    if "/" in path or path not in ICONS:
+    if "/" in path or path not in PNG_ICONS:
         raise SystemExit(f"hub: manifest references an unmanaged icon {path!r}")
+    if parsed.query != f"v={icon_hash}":
+        raise SystemExit(f"hub: manifest icon {path!r} does not carry the icon hash")
     return path
 
+purposes = set()
 entries = list(manifest.get("icons", []))
 for shortcut in manifest.get("shortcuts", []):
+    url = str(shortcut.get("url", ""))
+    if not url.startswith("./") or ".." in url:
+        raise SystemExit(f"hub: shortcut URL must be relative: {url!r}")
     entries.extend(shortcut.get("icons", []))
 for icon in entries:
     managed_icon_path(icon.get("src", ""))
-if len(manifest.get("icons", [])) < 2:
-    raise SystemExit("hub: manifest needs at least 192 and 512 icons")
-print("hub: CSP, manifest and content-hashed icon contract verified")
+    if icon.get("purpose"):
+        purposes.add(icon.get("purpose"))
+for purpose in ("any", "maskable", "monochrome"):
+    if purpose not in purposes:
+        raise SystemExit(f"hub: manifest is missing the {purpose} purpose")
+
+hub_path = next((line for line in route.splitlines() if line.strip().startswith("@hub path")), "")
+if not hub_path:
+    raise SystemExit("hub: routes/10-hub.caddy has no @hub path matcher")
+for name in ICONS:
+    if f"/{name}" not in hub_path:
+        raise SystemExit(f"hub: @hub path matcher is missing /{name}")
+for hidden_path in ("/shell.html", "/styles.css", "/app.js"):
+    if hidden_path in hub_path:
+        raise SystemExit(f"hub: @hub path matcher must not expose {hidden_path}")
+print("hub: CSP, SSR markers, manifest and content-hashed icon contract verified")
 PY
 
 # ---------------------------------------------------------------- env + token
@@ -239,51 +283,14 @@ done
 install -m 0644 "$stage/apps/.edge-managed" /etc/caddy/apps/.edge-managed
 
 cp -a "$self/hub/." /var/www/hub/
-# All shell assets and icons are content-addressed. The manifest is generated
-# first because its hash is part of the HTML, and it references the icon hash.
-python3 - "$self" /var/www/hub <<'PY'
-import hashlib
-import json
-import os
-import sys
-from pathlib import Path
-
-root = Path(sys.argv[1])
-hub = root / "hub"
-dst = Path(sys.argv[2])
-ICONS = [
-    "icon.svg", "favicon-32.png", "apple-touch-icon.png", "mask-icon.svg",
-    "icon-180.png", "icon-192.png", "icon-512.png",
-    "icon-192-maskable.png", "icon-512-maskable.png", "icon-monochrome.png",
-]
-def short(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
-icon_hash = hashlib.sha256(b"".join((hub / name).read_bytes() for name in ICONS)).hexdigest()[:12]
-manifest = (hub / "manifest.webmanifest").read_text(encoding="utf-8").replace("__ICON_HASH__", icon_hash)
-json.loads(manifest)
-manifest_hash = hashlib.sha256(manifest.encode("utf-8")).hexdigest()[:12]
-html = (hub / "index.html").read_text(encoding="utf-8")
-replacements = {
-    "__CSS_HASH__": short(hub / "styles.css"),
-    "__JS_HASH__": short(hub / "app.js"),
-    "__ICON_HASH__": icon_hash,
-    "__MANIFEST_HASH__": manifest_hash,
-}
-for key, value in replacements.items():
-    html = html.replace(key, value)
-if any(key in html for key in replacements):
-    raise SystemExit("hub: asset hash injection failed")
-if "__ICON_HASH__" in manifest:
-    raise SystemExit("hub: manifest icon hash injection failed")
-for name, text in (("manifest.webmanifest", manifest), ("index.html", html)):
-    tmp = dst / f".{name}.tmp.$$"
-    tmp.write_text(text, encoding="utf-8")
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, dst / name)
-print(f"hub: assets css={replacements['__CSS_HASH__']} js={replacements['__JS_HASH__']} icons={icon_hash} manifest={manifest_hash}")
-PY
+# Legacy pre-v3 multi-file shell artefacts are superseded by the single-file page.
+rm -f /var/www/hub/styles.css /var/www/hub/app.js /var/www/hub/icon-180.png
 find /var/www/hub -type f -exec chmod 0644 {} +
 find /var/www/hub -type d -exec chmod 0755 {} +
+# Render the live page from the stored view model (status.json survives installs)
+# before anything touches Caddy, so the demo snapshot is never served for long.
+chmod 0755 "$self/bin/edge"
+"$self/bin/edge" render >/dev/null 2>&1 || true
 
 ln -sfn "$self" /opt/edge/current
 chmod 0755 "$self/bin/edge"
@@ -347,7 +354,7 @@ if systemctl is-active --quiet yuantian.service; then
 fi
 code=$(curl -s -k --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' --resolve "$resolve_host:443:127.0.0.1" "https://$resolve_host/" 2>/dev/null || true)
 case "$code" in 200|502|503) ;; *) say "健康检查：/ 返回 $code"; ok=0 ;; esac
-for asset in /manifest.webmanifest /apple-touch-icon.png /favicon-32.png; do
+for asset in /manifest.webmanifest /apple-touch-icon.png /favicon-32.png /favicon.svg /favicon.ico /icon.svg; do
 	code=$(curl -s -k --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' --resolve "$resolve_host:443:127.0.0.1" "https://$resolve_host$asset" 2>/dev/null || true)
 	case "$code" in 200) ;; *) say "健康检查：$asset 返回 $code"; ok=0 ;; esac
 done

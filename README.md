@@ -1,6 +1,6 @@
 # Araea Edge
 
-单机云服务器的边缘路由与运维层：Caddy 对外服务，静态服务台显示健康与资源，定时备份
+单机云服务器的边缘路由与运维层：Caddy 对外服务，单文件服务台由采集器每 30 秒服务端渲染，定时备份
 
 ## 安装
 
@@ -21,4 +21,4 @@ edge backup
 
 端口：`443` 服务台与应用路由，`8443` WMS 公网中继，`9095` 本机中继。
 
-[运维](docs/operations.md) · [服务台](docs/hub.md) · [安全](docs/security.md)
+[运维](docs/operations.md) · [服务台](docs/hub.md) · [v3 重构记录](docs/hub-redesign.md) · [安全](docs/security.md)
