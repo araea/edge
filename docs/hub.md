@@ -49,7 +49,8 @@ The service table collapses from six columns to four below 900 px and to a two-l
   inline `style` attributes are needed anywhere; charts are `aria-hidden` or labelled `role="img"`.
   The refresh glyph is the official Lucide `rotate-cw` path (MIT) with its source comment kept in
   the shell; rows without a latency probe keep an invisible sparkline slot so every column stays
-  aligned at all widths.
+  aligned at all widths, and on compact two-line rows the "—" is centred under the service icon
+  above it.
 
 ## Architecture — server-rendered single file
 

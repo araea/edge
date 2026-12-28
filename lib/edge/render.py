@@ -170,6 +170,7 @@ def _service_row(svc: dict[str, Any]) -> str:
     note = svc["state_note"]
     note_title = f' title="{esc(svc["note_title"])}"' if svc.get("note_title") else ""
     latency_title = f' title="{esc(svc["latency_title"])}"' if svc.get("latency_title") else ""
+    latency_empty = ' data-empty="1"' if svc.get("latency_text") == "—" else ""
     spark_empty = "" if svc.get("spark") else ' data-empty="1"'
     spark_d = esc(svc["spark"]) if svc.get("spark") else ""
     uptime_title = f' title="{esc(svc["uptime_title"])}"' if svc.get("uptime_title") else ""
@@ -189,7 +190,7 @@ def _service_row(svc: dict[str, Any]) -> str:
         f'<span class="sstate"><span class="pill" data-tone="{esc(svc["tone"])}"><i aria-hidden="true"></i>'
         f'<span class="spill-text">{esc(svc["status_text"])}</span></span>'
         f'<span class="sunit" data-tone="{esc(svc["state_note_tone"])}"{note_title}{"" if note else " hidden"}>{esc(note)}</span></span>'
-        f'<span class="slat"{latency_title}><b>{esc(svc["latency_text"])}</b>'
+        f'<span class="slat"{latency_empty}{latency_title}><b>{esc(svc["latency_text"])}</b>'
         f'<svg class="spark" viewBox="0 0 46 15" preserveAspectRatio="none" aria-hidden="true"{spark_empty}>'
         f'<path d="{spark_d}"/></svg></span>'
         f'<span class="sup"{uptime_title}><b>{esc(svc["uptime_text"])}</b>'

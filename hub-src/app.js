@@ -210,6 +210,7 @@
     if (s.note_title) attr(unit, "title", s.note_title); else unit.removeAttribute("title");
     const slat = $(".slat", row);
     txt($("b", slat), s.latency_text);
+    if (s.latency_text === "—") slat.dataset.empty = "1"; else delete slat.dataset.empty;
     if (s.latency_title) attr(slat, "title", s.latency_title); else slat.removeAttribute("title");
     const spark = $(".spark", row);
     if (spark) {
