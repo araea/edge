@@ -40,7 +40,7 @@
   <rect width="512" height="512" fill="url(#aurora1)"/>
   <rect width="512" height="512" fill="url(#aurora2)"/>
   <rect width="512" height="512" fill="url(#aurora3)"/>
-  <g transform="translate(256 256) scale(.9) translate(-256 -256)">
+  <g transform="translate(256 256) scale(.78) translate(-256 -256)">
     <g fill="none" stroke="url(#mark)" stroke-width="60" stroke-linecap="round" stroke-linejoin="round">
       <path d="M120 428 256 94l136 334"/>
       <path d="M184 310h144"/>

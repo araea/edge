@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.1.2 — 2026-12-28
+
+- 收紧 PWA 安装后的应用图标比例：`icon.svg` 内标记 0.90 → 0.78，any 与 Apple Touch 图标四周留白
+  更接近系统级应用图标；`icon-maskable` / `icon-monochrome` / `mask-icon` 缩放 0.80 → 0.66
+  （Chrome 映射为 Android adaptive 后标记约占可见半径 74%，安全区实测最大半径 32.1% ≤ 40%），
+  桌面启动器与 iOS 主屏不再显得顶边。16px 标签页 favicon 保持原有加粗比例不变。
+- 页头图标（28px）随母版更新，整体更克制。
+
 ## 3.1.1 — 2026-12-28
 
 - 页头品牌 logo 34px → 28px（≤420px 为 26px），圆角与投影同步收紧，「Araea / 服务台」字号
