@@ -1,43 +1,16 @@
 # Araea Edge
 
-Static-first edge and operations layer for a single cloud server.
+单机云服务器的边缘路由与运维层：Caddy 对外服务，静态服务台显示健康与资源，定时备份
 
-[Operations](docs/operations.md) · [Architecture](docs/architecture.md) · [Security](docs/security.md) · [Changelog](CHANGELOG.md)
+## 安装
 
-<p align="center">
-  <img src="docs/hub-dark.png" alt="Araea Edge service hub in dark mode" width="920">
-</p>
-<p align="center">
-  <a href="docs/hub-light.png">Light theme</a> ·
-  <a href="docs/hub-mobile.png">Mobile layout</a>
-</p>
-
-## What it does
-
-- **Edge** — Caddy owns the public routes, TLS, HTTP/3, compression and security headers.
-- **Hub** — a static service dashboard at `/`, with live health, latency, availability, host resources and PWA support. It contains no secrets.
-- **Health** — 30-second probes, 24-hour history, stale-data detection and guarded service restarts.
-- **Relay** — public WMS access on `8443`, plus a loopback relay on `9095` for server-local clients.
-- **Backups** — consistent application and configuration archives with 30-day retention.
-
-```text
-:443    hub + application routes
-:8443   WMS relay
-:9095   local relay
-```
-
-## Install
-
-Requires Debian 13, Caddy 2.11+, systemd and the SSH alias `bot`.
+需要 Debian 13、Caddy 2.11+、systemd 与 SSH 别名 `bot`。
 
 ```sh
 sh deploy/update.sh bot HEAD
 ```
 
-The uploader validates the staged Caddy configuration and hub assets before installing. A failed
-check leaves the current release in place.
-
-## Daily commands
+## 使用
 
 ```sh
 edge add notes --port 8790 --display-name "Notes" --icon globe --unit notes.service
@@ -46,16 +19,6 @@ edge doctor
 edge backup
 ```
 
-See [Operations](docs/operations.md) for route options, status checks, backups and troubleshooting.
+端口：`443` 服务台与应用路由，`8443` WMS 公网中继，`9095` 本机中继。
 
-## More
-
-- [Hub](docs/hub.md) — dashboard behavior, status schema and PWA assets
-- [Hub redesign](docs/hub-redesign.md) — design decisions and measured performance
-- [Architecture](docs/architecture.md) — runtime paths and relay flow
-- [Security](docs/security.md) — Caddy, cookies, SSH and logging
-- [Changelog](CHANGELOG.md) — release history
-
-## License
-
-MIT
+[运维](docs/operations.md) · [服务台](docs/hub.md) · [安全](docs/security.md)
