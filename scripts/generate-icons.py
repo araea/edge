@@ -14,10 +14,12 @@ accurate:
 
 from __future__ import annotations
 
+import re
 import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -99,29 +101,44 @@ def png_ihdr(path: Path) -> tuple[int, int, int]:
     return width, height, color_type  # color type 2 = RGB, 6 = RGBA
 
 
-def check_safe_zone(path: Path, fraction: float) -> None:
-    """Assert every dark mark pixel stays inside the maskable safe circle."""
+def check_safe_zone(master: Path, full_png: Path, fraction: float) -> None:
+    """Assert every mark pixel of a maskable icon stays inside the safe circle.
+
+    Renders the master with the <!--mark:start-->…<!--mark:end--> block removed
+    and diffs it against the full render, so the check does not depend on the
+    palette (the v3.1 mark is a bright gradient on a dark aurora tile).
+    """
     try:
         from PIL import Image  # type: ignore
     except ImportError:
         return
-    with Image.open(path) as image:
-        rgb = image.convert("RGB")
-        size = rgb.width
-        pixels = rgb.load()
-        limit2 = (size * fraction) ** 2
-        cx = cy = (size - 1) / 2
-        worst = 0.0
-        for y in range(size):
-            for x in range(size):
-                r, g, b = pixels[x, y]
-                # The mark is ink (#05201e); the tile is bright mint.
-                if r < 70 and g < 90 and b < 90:
-                    d2 = (x - cx) ** 2 + (y - cy) ** 2
-                    if d2 > limit2:
-                        worst = max(worst, (d2 ** 0.5) / size)
-        if worst:
-            raise SystemExit(f"icons: {path.name} mark leaves the {int(fraction * 100)}% safe zone (r={worst:.3f})")
+    text = master.read_text(encoding="utf-8")
+    if "<!--mark:start-->" not in text or "<!--mark:end-->" not in text:
+        raise SystemExit(f"icons: {master.name} is missing mark markers for the safe-zone check")
+    background = re.sub(r"<!--mark:start-->.*?<!--mark:end-->", "", text, flags=re.S)
+    with tempfile.TemporaryDirectory() as tmp:
+        bg_svg = Path(tmp) / "background.svg"
+        bg_svg.write_text(background, encoding="utf-8")
+        bg_png = Path(tmp) / "background.png"
+        with Image.open(full_png) as full_im:
+            size = full_im.width
+            render_svg(bg_svg, bg_png, size)
+            full = full_im.convert("RGB")
+            bg = Image.open(bg_png).convert("RGB")
+            fp, bp = full.load(), bg.load()
+            limit2 = (size * fraction) ** 2
+            cx = cy = (size - 1) / 2
+            worst = 0.0
+            for y in range(size):
+                for x in range(size):
+                    fr, fg, fb = fp[x, y]
+                    br, bgc, bb = bp[x, y]
+                    if abs(fr - br) + abs(fg - bgc) + abs(fb - bb) > 36:
+                        d2 = (x - cx) ** 2 + (y - cy) ** 2
+                        if d2 > limit2:
+                            worst = max(worst, (d2 ** 0.5) / size)
+            if worst:
+                raise SystemExit(f"icons: {master.name} mark leaves the {int(fraction * 100)}% safe zone (r={worst:.3f})")
 
 
 def main() -> None:
@@ -140,6 +157,8 @@ def main() -> None:
         for target, master, size, opaque, safe_zone in PNG_TARGETS:
             out = DEST / target
             render_svg(SOURCE / master, tmp, size)
+            if safe_zone is not None:
+                check_safe_zone(SOURCE / master, tmp, safe_zone)
             if opaque:
                 flatten_png(tmp, quantize=target != "favicon-32.png")
             tmp.replace(out)
@@ -150,8 +169,6 @@ def main() -> None:
                 raise SystemExit(f"icons: {target} must be opaque RGB/palette (got PNG color type {color_type})")
             if not opaque and color_type != 6:
                 raise SystemExit(f"icons: {target} must keep an alpha silhouette")
-            if safe_zone is not None:
-                check_safe_zone(out, safe_zone)
             rendered.append(target)
 
         # favicon.ico is built from a 256 px render of the tab-optimized master.

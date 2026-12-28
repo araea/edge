@@ -648,6 +648,25 @@ def _security_view(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+
+def holiday_view(at: float) -> dict[str, Any]:
+    """Seasonal layer (currently 元旦 / New Year): active Dec 27 – Jan 6 (UTC+8).
+
+    The page carries the layer in the markup and reveals it with a body data
+    attribute, so the collector switches the festive accents on and off
+    without a deploy; off-season renders are byte-identical minus the attribute.
+    """
+    moment = datetime.fromtimestamp(at, TZ)
+    active = (moment.month == 12 and moment.day >= 27) or (moment.month == 1 and moment.day <= 6)
+    year = moment.year + 1 if moment.month == 12 else moment.year
+    return {
+        "active": active,
+        "attr": ' data-holiday="newyear"' if active else "",
+        "label": f"{year} 元旦" if active else "",
+        "greeting": f"{year} · 新年快乐" if active else "",
+        "year": year,
+    }
+
 def build_view(raw: dict[str, Any]) -> dict[str, Any]:
     """Convert the collector document into the schema-5 public view model."""
     at = num(raw.get("generated_at")) or 0.0
@@ -710,6 +729,7 @@ def build_view(raw: dict[str, Any]) -> dict[str, Any]:
         "sig": sig,
         "doc_title": f"{title_prefix}Araea · 服务台",
         "clock": fmt_clock(at),
+        "holiday": holiday_view(at),
         "edge": {"version": f"v{version.lstrip('vV')}" if version else "—", "host": str(edge.get("host") or "—")},
         "overall": {
             "state": state,

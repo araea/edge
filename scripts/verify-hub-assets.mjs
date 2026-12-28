@@ -93,7 +93,7 @@ for (const token of ['__ICON_HASH__', '__MANIFEST_HASH__', '/*__CSS__*/', '/*__A
 if (!shell.includes(`?v=${iconHash}`)) fail('shell.html does not reference the icon hash');
 if (!shell.includes(`?v=${manifestHash}`)) fail('shell.html does not reference the manifest hash');
 for (const marker of SSR_MARKERS) if (!shell.includes(`<!--@${marker}-->`)) fail(`shell.html is missing marker <!--@${marker}-->`);
-for (const token of ['{{doc_title}}', '{{overall.label}}', '{{security.cert.dash}}', '{{sig}}', '{{empty.hidden}}']) {
+for (const token of ['{{doc_title}}', '{{overall.label}}', '{{security.cert.dash}}', '{{sig}}', '{{empty.hidden}}', '{{holiday.attr}}']) {
   if (!shell.includes(token)) fail(`shell.html is missing token ${token}`);
 }
 if (/<script[^>]+\bsrc=/.test(shell)) fail('shell.html must not load external scripts');
@@ -124,6 +124,7 @@ for (const needle of ['data-stat="availability"', 'data-id="hub"', 'data-id="chx
   if (!index.includes(needle)) fail(`hub/index.html is missing ${needle}`);
 }
 if (!/<section[^>]*\bid="?alerts"?[^>]*\bhidden\b/.test(index)) fail('healthy demo page must hide the alert ribbon');
+if (!/<body[^>]*\bdata-holiday="newyear"/.test(index)) fail('demo page should carry the New Year layer');
 const temp = pathFor(`hub/.verify-${process.pid}.html`);
 try {
   execFileSync('python3', [pathFor('lib/edge/render.py'), '--demo', '--shell', pathFor('hub/shell.html'), '--out', temp], { stdio: 'pipe' });
@@ -135,9 +136,9 @@ try {
 const shellBytes = Buffer.byteLength(shell);
 const indexBytes = Buffer.byteLength(index);
 const gzipBytes = gzipSync(Buffer.from(index), { level: 9 }).length;
-if (shellBytes > 54_000) fail(`shell.html is ${shellBytes} bytes (budget 54000)`);
-if (indexBytes > 70_000) fail(`index.html is ${indexBytes} bytes (budget 70000)`);
-if (gzipBytes > 19_500) fail(`index.html gzip is ${gzipBytes} bytes (budget 19500)`);
+if (shellBytes > 57_000) fail(`shell.html is ${shellBytes} bytes (budget 57000)`);
+if (indexBytes > 72_000) fail(`index.html is ${indexBytes} bytes (budget 72000)`);
+if (gzipBytes > 20_000) fail(`index.html gzip is ${gzipBytes} bytes (budget 20000)`);
 
 console.log(`hub assets: ${SVG_MASTERS.length} SVG masters, ${PNG_TARGETS.length} PNG derivatives, ICO 16/32/48, manifest, CSP and SSR contract verified`);
 console.log(`hub sizes: shell=${shellBytes}B index=${indexBytes}B gzip=${gzipBytes}B icons=${iconHash} manifest=${manifestHash}`);

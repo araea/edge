@@ -23,6 +23,9 @@ from typing import Any, Callable
 _TOKEN = re.compile(r"\{\{\s*([A-Za-z0-9_.]+)\s*\}\}")
 _MARK = re.compile(r"<!--@([a-z-]+)-->")
 _PULSE_RADIUS = 64.0
+# Structural attributes (leading space + name="value") inserted unescaped; the
+# view model builds them from fixed literals only.
+_RAW_ATTR_TOKENS = {"holiday.attr"}
 
 
 def esc(value: Any) -> str:
@@ -223,7 +226,13 @@ def render_shell(shell: str, vm: dict[str, Any]) -> str:
         return _LISTS[name](vm)
 
     def token(match: re.Match[str]) -> str:
-        return esc(_text(lookup(vm, match.group(1))))
+        path = match.group(1)
+        if path in _RAW_ATTR_TOKENS:
+            value = lookup(vm, path)
+            if not isinstance(value, str) or any(ch in value for ch in "<>&"):
+                raise ValueError(f"render: unsafe raw attribute token {path}")
+            return value
+        return esc(_text(lookup(vm, path)))
 
     out = _MARK.sub(marker, shell)
     out = _TOKEN.sub(token, out)

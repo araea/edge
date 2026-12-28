@@ -39,7 +39,8 @@ The hub is a single self-contained HTML document; no client framework and no sec
   hashes the icon set, writes `hub/manifest.webmanifest`, generates the CSP hash line in
   `routes/10-hub.caddy`, and renders the deterministic demo `hub/index.html`.
 - `lib/edge/view.py` converts the raw collector document into the schema-5 display view model;
-  formatting, tones, SVG ring/bars/spark geometry all happen there.
+  formatting, tones, SVG ring/bars/spark geometry and the date-driven `holiday` flag (Dec 27 – Jan 6,
+  UTC+8) all happen there.
 - Every timer tick, `edge check --write` writes `/var/www/hub/status.json` and then
   `render.write_page()` atomically replaces `/var/www/hub/index.html` from `shell.html` and the
   same view model. First paint therefore carries live data; the browser never fetches or renders

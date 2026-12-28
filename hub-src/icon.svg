@@ -1,27 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" focusable="false">
   <defs>
-    <linearGradient id="tile" x1="36" y1="18" x2="476" y2="496" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#b6fff6"/>
-      <stop offset=".44" stop-color="#5eecd8"/>
-      <stop offset="1" stop-color="#12b39c"/>
+    <linearGradient id="tile" x1="24" y1="8" x2="488" y2="504" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d3560"/>
+      <stop offset=".42" stop-color="#0e1c36"/>
+      <stop offset="1" stop-color="#050a16"/>
     </linearGradient>
-    <radialGradient id="sheen" cx="208" cy="136" r="330" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff" stop-opacity=".5"/>
-      <stop offset=".58" stop-color="#ffffff" stop-opacity=".08"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    <radialGradient id="aurora1" cx="140" cy="92" r="310" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#32ecd0" stop-opacity=".62"/>
+      <stop offset=".5" stop-color="#32ecd0" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#32ecd0" stop-opacity="0"/>
     </radialGradient>
+    <radialGradient id="aurora2" cx="430" cy="168" r="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8f7dff" stop-opacity=".58"/>
+      <stop offset=".52" stop-color="#8f7dff" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#8f7dff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aurora3" cx="300" cy="520" r="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffb86b" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#ffb86b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mark" x1="126" y1="432" x2="398" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2ae4c5"/>
+      <stop offset=".36" stop-color="#63e8ea"/>
+      <stop offset=".68" stop-color="#8fb5ff"/>
+      <stop offset="1" stop-color="#d0bcff"/>
+    </linearGradient>
+    <linearGradient id="star" x1="228" y1="486" x2="288" y2="348" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffc56b"/>
+      <stop offset=".55" stop-color="#ffe2a3"/>
+      <stop offset="1" stop-color="#fff6dd"/>
+    </linearGradient>
     <linearGradient id="rim" x1="0" y1="0" x2="0" y2="512" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff" stop-opacity=".55"/>
-      <stop offset=".5" stop-color="#ffffff" stop-opacity=".12"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity=".28"/>
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".42"/>
+      <stop offset=".45" stop-color="#ffffff" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".16"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" fill="url(#tile)"/>
-  <rect width="512" height="512" fill="url(#sheen)"/>
-  <g fill="none" stroke="#05201e" stroke-width="58" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M124 420 256 100l132 320"/>
-    <path d="M184 304h144"/>
+  <rect width="512" height="512" fill="url(#aurora1)"/>
+  <rect width="512" height="512" fill="url(#aurora2)"/>
+  <rect width="512" height="512" fill="url(#aurora3)"/>
+  <g fill="none" stroke="url(#mark)" stroke-width="60" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M120 428 256 94l136 334"/>
+    <path d="M184 310h144"/>
   </g>
-  <circle cx="256" cy="404" r="31" fill="#05201e"/>
-  <rect x="7" y="7" width="498" height="498" fill="none" stroke="url(#rim)" stroke-width="14"/>
+  <path d="M256 350c8 29 22 43 51 51-29 8-43 22-51 51-8-29-22-43-51-51 29-8 43-22 51-51Z" fill="url(#star)"/>
+  <rect x="7" y="7" width="498" height="498" fill="none" stroke="url(#rim)" stroke-width="12"/>
 </svg>

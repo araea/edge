@@ -18,12 +18,12 @@
   <link rel="icon" href="./favicon.svg?v=__ICON_HASH__" type="image/svg+xml">
   <link rel="icon" href="./favicon-32.png?v=__ICON_HASH__" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=__ICON_HASH__" sizes="180x180">
-  <link rel="mask-icon" href="./mask-icon.svg?v=__ICON_HASH__" color="#12b39c">
+  <link rel="mask-icon" href="./mask-icon.svg?v=__ICON_HASH__" color="#7cd8f5">
   <link rel="manifest" href="./manifest.webmanifest?v=__MANIFEST_HASH__">
   <script>(()=>{try{const s=localStorage.getItem("edge-theme");const t=s==="light"||s==="dark"?s:(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.documentElement.dataset.theme=t;const c=t==="light"?"#eff5f5":"#040d0e";for(const m of document.querySelectorAll('meta[name="theme-color"]'))m.content=c}catch{document.documentElement.dataset.theme="dark"}})()</script>
   <style>/*__CSS__*/</style>
 </head>
-<body data-at="{{at}}">
+<body data-at="{{at}}"{{holiday.attr}}>
   <a class="skip" href="#main">跳到主要内容</a>
 
   <svg class="sprite" aria-hidden="true" focusable="false">
@@ -70,9 +70,10 @@
 
   <main id="main">
     <section class="hero" id="overview" data-state="{{overall.state}}" aria-labelledby="page-title">
+      <svg class="ny-burst" viewBox="0 0 240 240" aria-hidden="true" focusable="false"><defs><linearGradient id="nya" x1="60" y1="180" x2="190" y2="50" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffc56b"/><stop offset=".5" stop-color="#ffe6ad"/><stop offset="1" stop-color="#ffd07a"/></linearGradient><radialGradient id="nyb" cx="160" cy="90" r="120" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff3d1"/><stop offset=".55" stop-color="#ffd98f"/><stop offset="1" stop-color="#f7b45c"/></radialGradient></defs><path class="ny-rays-m" d="M120 32L120 6M181.1 56.7L195.7 41.6M208 120L232 120M182.2 182.2L196.4 196.4M116.9 207.9L116 233.9M52.6 176.6L36.5 190.1M32.5 110.8L10.6 108.5M68.3 48.8L57.1 33.4" fill="none" stroke="url(#nya)" stroke-width="1.5" stroke-linecap="round" opacity=".85"/><path class="ny-rays-s" d="M152.2 40.3L157.8 26.4M198.6 85L210.4 79.7M152.2 199.7L157.8 213.6M82.3 197.3L76.6 209M37.8 145.1L24.4 149.2M45.5 77L34.3 70.5" fill="none" stroke="url(#nya)" stroke-width="1.2" stroke-linecap="round" opacity=".5"/><g fill="url(#nyb)"><path class="tw t0" d="M176.2 24.6L177.5 28.8L181.7 30.1L177.5 31.4L176.2 35.6L174.9 31.4L170.7 30.1L174.9 28.8Z"/><path class="tw t1" d="M222.7 149.4L223.7 152.4L226.7 153.4L223.7 154.3L222.7 157.4L221.8 154.3L218.7 153.4L221.8 152.4Z"/><path class="tw t2" d="M152.1 212.9L153.6 217.5L158.1 218.9L153.6 220.3L152.1 224.9L150.7 220.3L146.1 218.9L150.7 217.5Z"/><path class="tw t3" d="M53.5 200.6L54.6 204L58 205.1L54.6 206.2L53.5 209.6L52.4 206.2L49 205.1L52.4 204Z"/><path class="tw t4" d="M38.3 42.6L39.2 45.5L42.1 46.4L39.2 47.3L38.3 50.2L37.3 47.3L34.5 46.4L37.3 45.5Z"/><path class="tw t5" d="M116.3 9.6L117.7 13.7L121.8 15.1L117.7 16.4L116.3 20.6L115 16.4L110.8 15.1L115 13.7Z"/></g></svg>
       <div class="hero-top">
         <div class="hero-copy">
-          <p class="eyebrow"><i aria-hidden="true"></i>ARAEA EDGE <span class="eb-host" aria-hidden="true">/</span> <span class="eb-host">{{system.host}}</span></p>
+          <p class="eyebrow"><i aria-hidden="true"></i>ARAEA EDGE <span class="eb-host" aria-hidden="true">/</span> <span class="eb-host">{{system.host}}</span><span class="ny-badge"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8.0 1.5Q9.0 7.0 14.5 8.0Q9.0 9.0 8.0 14.5Q7.0 9.0 1.5 8.0Q7.0 7.0 8.0 1.5Z"/></svg>{{holiday.label}}</span></p>
           <h1 id="page-title">服务台</h1>
           <div class="verdict-row">
             <span class="verdict" id="verdict" data-state="{{overall.state}}">
@@ -190,7 +191,7 @@
   </main>
 
   <footer>
-    <p><strong>Araea Edge</strong> <span id="edge-version">{{edge.version}}</span> <span class="sep" aria-hidden="true">·</span> <span id="edge-host">{{edge.host}}</span> <span class="sep" aria-hidden="true">·</span> <a href="./status.json">status.json</a></p>
+    <p><strong>Araea Edge</strong> <span id="edge-version">{{edge.version}}</span> <span class="sep" aria-hidden="true">·</span> <span id="edge-host">{{edge.host}}</span> <span class="sep" aria-hidden="true">·</span> <a href="./status.json">status.json</a><span class="ny-greet"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8.0 1.5Q9.0 7.0 14.5 8.0Q9.0 9.0 8.0 14.5Q7.0 9.0 1.5 8.0Q7.0 7.0 8.0 1.5Z"/></svg>{{holiday.greeting}}</span></p>
     <p><a href="https://github.com/araea/edge" target="_blank" rel="noreferrer">GitHub</a> <span class="sep" aria-hidden="true">·</span> <a href="https://github.com/araea/chx-cockpit" target="_blank" rel="noreferrer">CHX</a> <span class="sep" aria-hidden="true">·</span> <a href="https://github.com/araea/yuantian" target="_blank" rel="noreferrer">远天</a></p>
   </footer>
 

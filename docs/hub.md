@@ -36,6 +36,13 @@ The service table collapses from six columns to four below 900 px and to a two-l
   uses a circular View Transition with a plain fallback.
 - **Motion**: transform-only entrance, live-dot ping, meter/dial transitions and spring panel
   hover; everything collapses to instant under `prefers-reduced-motion`.
+- **元旦节日层（自动）**: the view model carries a `holiday` flag that is active from Dec 27 to
+  Jan 6 (UTC+8). While active, `body[data-holiday="newyear"]` reveals a restrained New Year
+  layer: a fine-line gold firework burst with six twinkling four-point stars around the pulse ring
+  (desktop only; hidden ≤ 900 px), a champagne-gold `✦ 2027 元旦` eyebrow badge, a
+  `✦ 2027 · 新年快乐` footer greeting, and a faint warm-gold aurora in the bottom-left background.
+  It changes no functional region or layout, respects reduced motion, is hidden in print, and
+  sleeps automatically off-season with no deploy.
 - **Typography**: system font stack with CJK fallbacks, tabular numerals, monospace micro labels,
   and a display scale that stays legible from 320 px to 1440 px.
 - **Icons and data graphics are inline SVG** (sprite + geometry presentation attributes), so no
@@ -110,27 +117,27 @@ The CSP is hash-pinned: `style-src 'self' 'sha256-…'`, `script-src 'self' 'sha
 
 ## Performance
 
-Budgets enforced by `npm run verify`: `shell.html` ≤ 54 KB, `index.html` ≤ 70 KB,
-gzip(`index.html`) ≤ 19.5 KB. Current build: shell 51.9 KB, index 66.2 KB, gzip 18.4 KB,
-zstd 17.5 KB.
+Budgets enforced by `npm run verify`: `shell.html` ≤ 57 KB, `index.html` ≤ 72 KB,
+gzip(`index.html`) ≤ 20 KB. Current build (3.1.0, seasonal layer included): shell 56.2 KB,
+index 70.5 KB, gzip 19.7 KB, zstd 18.7 KB.
 
 Lab medians (local headless Chromium, same synthetic status data; mobile = 390×844, CPU 4×,
 100 ms RTT, 2 Mbps):
 
-| Metric | 2.2.0 | 3.0.0 | Change |
+| Metric | 2.2.0 | 3.1.0 | Change |
 | --- | ---: | ---: | --- |
 | Critical requests before data is on screen | 4 (HTML, CSS, JS, status.json) | **1** (HTML) | −75% |
-| Critical transfer (zstd) | 24.4 KB | **17.5 KB** | −28% |
-| Page-data ready, desktop | 342 ms | **135 ms** | 2.5× faster |
-| Page-data ready, mobile slow | 613 ms | **208 ms** | 2.9× faster |
-| First Contentful Paint, desktop | 376 ms | **268 ms** | 1.4× faster |
-| First Contentful Paint, mobile slow | 632 ms | **536 ms** | 1.18× faster |
+| Critical transfer (zstd) | 24.4 KB | **18.7 KB** | −23% |
+| Page-data ready, desktop | 342 ms | **186 ms** | 1.8× faster |
+| Page-data ready, mobile slow | 613 ms | **198 ms** | 3.1× faster |
+| First Contentful Paint, desktop | 376 ms | **276 ms** | 1.4× faster |
+| First Contentful Paint, mobile slow | 632 ms | **468 ms** | 1.35× faster |
 | Cumulative Layout Shift | 0.000–0.050 | **0** | eliminated |
-| DOM nodes | 578 | **472** | −18% |
+| DOM nodes | 578 | **497** | −14% |
 | JS heap after load | 1193 KB | **932 KB** | −22% |
 | JavaScript (min / gzip) | 31.3 / 10.8 KB | **13.8 / 5.5 KB** | −56% / −49% |
-| CSS (min / gzip) | 33.5 / 7.4 KB | **27.0 / 6.6 KB** | −19% / −11% |
-| Icon set on disk | 203 KB | **108 KB** | −47% |
+| CSS (min / gzip) | 33.5 / 7.4 KB | **29.1 / 7.0 KB** | −13% / −5% |
+| Icon set on disk | 203 KB | **111 KB** | −45% |
 | First paint without JavaScript | not possible | **complete live page** | — |
 
 What changed structurally: the client no longer fetches `status.json`, parses a raw schema and
@@ -162,6 +169,8 @@ script only patches diffs.
 `/status.json` is a display-ready view model (also consumed by `edge render` and the client patch):
 
 - `v` (5), `at` (epoch seconds), `sig` (service structure signature), `doc_title`, `clock`;
+- `holiday { active, attr, label, greeting, year }` — seasonal layer (Dec 27 – Jan 6, UTC+8);
+  `attr` is a renderer-only structural attribute (` data-holiday="newyear"` or empty);
 - `edge { version, host }`;
 - `overall { state, label, tone, icon, up, total, meta, updated, generated, collector, tones[] }`;
 - `stats[5] { key, label, value, note, tone, title }` — `availability`, `latency`, `tunnel`, `cert`,
@@ -181,14 +190,17 @@ document; `edge list` reads the stored view model and falls back to a live sweep
 
 ## Icons and PWA
 
-The site is installable as a standalone PWA. All masters live in `hub-src/`:
+The site is installable as a standalone PWA. Since 3.1.0 the logo is the **Aurora Starlight A**:
+a deep night tile (ink-blue gradient, mint aurora top-left, violet aurora top-right, a faint warm
+glow at the bottom, 1 px specular rim) carrying a mint → ice-blue → lilac geometric A and a gold
+four-point star as the signal node. All masters live in `hub-src/`:
 
 | Master | Purpose |
 | --- | --- |
-| `icon.svg` | 512 px square: luminous mint tile (`#b6fff6 → #5eecd8 → #12b39c`) with a deep ink (`#05201e`) geometric A and a single signal node. Full-bleed opaque. |
-| `favicon.svg` | 32-unit grid re-draw with slightly bolder strokes for 16 px browser tabs; same palette, no hairline/rim. |
-| `icon-maskable.svg` | Full-bleed tile with the mark scaled 0.82 so every ink pixel sits inside the 40 % safe-zone circle (verified pixel-wise, max radius 38.3 %). |
-| `icon-monochrome.svg` | White A + node on transparency (same 0.82 safe scaling) for Android 13+ themed icons. |
+| `icon.svg` | 512 px full-bleed night tile + gradient A + gold star. |
+| `favicon.svg` | 32-unit grid re-draw with a slightly bolder A and a larger star so 16 px browser tabs stay crisp. |
+| `icon-maskable.svg` | Full-bleed tile and auroras; the mark block is wrapped in `<!--mark:start-->…<!--mark:end-->` and scaled 0.80. `generate-icons.py` renders the same master with that block removed and diffs it against the full render, asserting every mark pixel lies inside the 40 % safe-zone circle (measured max radius 39.0 % ≤ 40 %; negative controls at 0.95 / 1.0 fail as expected). |
+| `icon-monochrome.svg` | White A + four-point star silhouette on transparency (same 0.80 safe scaling) for Android 13+ themed icons. |
 | `mask-icon.svg` | Safari pinned-tab silhouette. |
 
 `npm run icons` renders and validates the derivatives in `hub/`:
@@ -196,23 +208,24 @@ The site is installable as a standalone PWA. All masters live in `hub-src/`:
 - `favicon-32.png` (RGB), `favicon.ico` (16 + 32 + 48 frames), `apple-touch-icon.png` 180 (opaque),
   `icon-192.png` / `icon-512.png` (full-bleed, opaque RGB palette PNG), `icon-192-maskable.png` /
   `icon-512-maskable.png` (opaque, safe-zone asserted), `icon-monochrome.png` 512 (RGBA silhouette).
-  Opaque icons are flattened to RGB and quantized to a 256-colour palette (half the bytes, no alpha
-  channel, so launchers can never show white corners or transparency artifacts).
+  Opaque icons are flattened (fully-opaque alpha asserted) and quantized to a 256-colour palette
+  — no alpha channel, so launchers can never show white corners or transparency artifacts.
 - The shell links `favicon.ico` (`sizes=any`), `favicon.svg`, `favicon-32.png`,
-  `apple-touch-icon.png`, `mask-icon.svg` (`color="#12b39c"`) and the manifest, all with `?v=<hash>`.
+  `apple-touch-icon.png`, `mask-icon.svg` (`color="#7cd8f5"`) and the manifest, all with `?v=<hash>`.
 - `manifest.webmanifest`: relative `id` / `start_url` / `scope` (`./`), `display: standalone` with
-  `minimal-ui` / `browser` fallback, `background_color` and `theme_color` `#05201e` (the icon ink,
-  so splash and task switcher match the mark), separate `any` (192/512), `maskable` (192/512) and
-  `monochrome` (512) icons, shortcuts to CHX and 远天, `launch_handler: navigate-existing`.
+  `minimal-ui` / `browser` fallback, `background_color` and `theme_color` `#081120` (the night tile
+  base, so splash and task switcher match the logo), separate `any` (192/512), `maskable`
+  (192/512) and `monochrome` (512) icons, shortcuts to CHX and 远天,
+  `launch_handler: navigate-existing`.
 - Hash chain: icons → `icon_hash` → manifest URLs and shell links → `manifest_hash` → shell; the
   installer and `npm run verify` recompute both hashes and reject stale or partial sets.
+- Icon set on disk: 111 KB (203 KB in 2.2.0).
 
 **After an icon change:** the manifest and icon URLs carry fresh content hashes, so browser caches
 and the WebAPK refresh on the next launch. Android may update a Home Screen WebAPK in the
 background — if the launcher keeps the old icon, remove and reinstall the app. iOS keeps an existing
 Home Screen icon until it is removed and re-added. A browser tab favicon refreshes on the next page
-load. The `icon-180.png` duplicate from ≤2.2.0 is gone; `apple-touch-icon.png` is the single 180 px
-asset.
+load. `icon-180.png` (≤ 2.2.0) is gone; `apple-touch-icon.png` is the single 180 px asset.
 
 ## Public data
 

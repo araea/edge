@@ -30,6 +30,6 @@ export const MANIFEST_PNG = new Set([
   'icon-192.png', 'icon-512.png', 'icon-192-maskable.png', 'icon-512-maskable.png', 'icon-monochrome.png',
 ]);
 
-export const MANIFEST_COLORS = { background_color: '#05201e', theme_color: '#05201e' };
+export const MANIFEST_COLORS = { background_color: '#081120', theme_color: '#081120' };
 
 export const SSR_MARKERS = ['segments', 'stats', 'warnings', 'services', 'meters', 'link-rows', 'sec-rows'];

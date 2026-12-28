@@ -103,7 +103,7 @@ if f"?v={icon_hash}" not in shell or f"?v={icon_hash}" not in manifest_text:
 manifest = json.loads(manifest_text)
 if manifest.get("id") != "./" or manifest.get("start_url") != "./" or manifest.get("scope") != "./":
     raise SystemExit("hub: manifest id, start_url and scope must stay relative")
-if manifest.get("background_color") != "#05201e" or manifest.get("theme_color") != "#05201e":
+if manifest.get("background_color") != "#081120" or manifest.get("theme_color") != "#081120":
     raise SystemExit("hub: manifest splash/theme colors drifted from the icon ink")
 
 def managed_icon_path(value):
