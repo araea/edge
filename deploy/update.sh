@@ -20,7 +20,7 @@ trap 'rm -f "$archive"' EXIT HUP INT TERM
 
 git archive --format=tar "$revision" \
 	VERSION Caddyfile routes apps hub lib bin systemd deploy services \
-	README.md CHANGELOG.md LICENSE >"$archive"
+	README.md LICENSE >"$archive"
 
 ssh -o BatchMode=yes -- "$target" "set -eu
 base=/opt/edge
